@@ -229,6 +229,32 @@ function apiSendMoveOutEmail(turnId, mode) {
   return { to: msg.to, cc: msg.cc || '', subject: msg.subject, sentAt: sentAt };
 }
 
+/**
+ * 2026-11-30: emails the PM Spencer picked (move_out_check.deposit_pm) the final security deposit charges
+ * (builder: buildDepositMail in Describe.js). Its own email, NOT the turn thread (the PM is not on that thread).
+ * The client sends it once on the first move-out Submit; the Resend button sends it again on purpose.
+ * Stamps move_out_check.deposit_email = {sent_at, pm, to}.
+ */
+function apiSendDepositEmail(turnId) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000); // the move-out email patches move_out_check too: don't let one stamp wipe the other
+  try {
+    var rows = sb_('get', 'p03_turns?id=eq.' + encodeURIComponent(turnId || '') + '&select=*');
+    if (!rows.length) throw new Error('Turn not found (it may have been deleted).');
+    var turn = rows[0];
+    if (!turn.move_out_check || !turn.move_out_check.submitted_at) throw new Error('Submit the Move-out check first.');
+    var mail = buildDepositMail(turn, emailTestTo_());
+    var msg = { to: mail.to.join(','), cc: mail.cc.join(','), subject: mail.subject, text: mail.text, html: mail.html };
+    Gmail.Users.Messages.send({ raw: mimeRaw_(msg, '') }, 'me');
+    var sentAt = new Date().toISOString(), mo = turn.move_out_check;
+    mo.deposit_email = { sent_at: sentAt, pm: mail.pm, to: msg.to };
+    sb_('patch', 'p03_turns?id=eq.' + encodeURIComponent(turn.id), { move_out_check: mo });
+    return { to: msg.to, cc: msg.cc, subject: msg.subject, sentAt: sentAt, pm: mail.pm };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
 /** Old clients: the NOT applied alert is now the merged move-out email in 'pending' mode. */
 function apiSendMoveOutAlert(turnId) { return apiSendMoveOutEmail(turnId, 'pending'); }
 

@@ -5,7 +5,7 @@ const D = {};
 vm.createContext(D);
 vm.runInContext(read('Describe.js'), D);
 const cfg = {};
-new Function('ctx', read('Config.html').replace(/<\/?script>/g, '') + ';ctx.CHECK_ROOMS=CHECK_ROOMS;')(cfg);
+new Function('ctx', read('Config.html').replace(/<\/?script>/g, '') + ';ctx.CHECK_ROOMS=CHECK_ROOMS;ctx.FORMS=FORMS;')(cfg);
 let n = 0;
 function t(name, fn) { fn(); n++; console.log('ok  ' + name); }
 const plain = x => JSON.parse(JSON.stringify(x)); // vm objects come from another realm
@@ -619,6 +619,43 @@ t('(Run 2b B8) buffer days are all-day calendar events on flagged turns only', (
   assert.deepEqual(plain(D.calendarEvents(Object.assign({ scope: { buffers: true, skip_buffer_start: true } }, base), '')).map(e => e.key), ['tech', '_buffer_end', '_rentready']);
   assert.deepEqual(plain(D.calendarEvents(Object.assign({ scope: { buffers: true, skip_buffer_end: true } }, base), '')).map(e => e.key), ['tech', '_buffer_start', '_rentready']);
   assert.equal(plain(D.calendarEvents(Object.assign({ scope: { buffers: true } }, base, { move_out_date: '2026-11-20' }), ''))[1].start, '2026-11-23'); // Fri -> Mon
+});
+
+t('(11/30) room note lands on that room\'s WO line, even with no fixes', () => {
+  const x = example2361();
+  x.tech_prep.room_notes = { kitchen: 'pantry door off track', living: 'ceiling fan wobbles' };
+  const d = D.describeTechPrep(x, D.CHECK_ROOMS_SERVER, {});
+  assert.ok(d.paste.includes('Kitchen: Cabinets stay open. Note: Pantry door off track.'), d.paste);
+  assert.ok(d.paste.includes('Living room: Note: Ceiling fan wobbles.'), d.paste);
+});
+
+t('(11/30) deposit PM dropdown matches PM_EMAILS', () => {
+  const f = cfg.FORMS.moveout.sections.flatMap(s => s.fields).find(f => f.id === 'deposit_pm');
+  assert.deepEqual(f.options.slice().sort(), Object.keys(plain(D.PM_EMAILS)).sort());
+});
+
+t('(11/30) deposit email: PM To, cc Spencer + Matt, charges + waived + notes + keys/photos', () => {
+  const turn = { id: 'abcdef123456', property_label: 'Victory on Leonard', unit_label: '#204', af_wo_number: '555-1', move_out_date: '2026-11-20',
+    move_out_check: { submitted_at: 'x', done_by: 'Spencer', done_date: '2026-11-21', deposit_pm: 'Blake', keys_received: true, photos_whole_unit: false,
+      deposit_notes: 'Tenant left a couch', damages: [
+        { src: 'tech', desc: 'Window blinds: Replace blinds', room: 'Bedroom', charge: true, note: '$40' },
+        { src: 'scope', desc: 'Carpet stain', room: 'Living room', charge: false, note: '' },
+        { src: 'moveout', desc: '', room: '', charge: null }] } };
+  const m = plain(D.buildDepositMail(turn, ''));
+  assert.deepEqual(m.to, ['blake@greenpropertymgt.com']);
+  assert.deepEqual(m.cc, ['spencer@greenpropertymgt.com', 'matt@greenpropertymgt.com']);
+  assert.equal(m.subject, 'Security deposit: Victory on Leonard #204 · #ABCDEF');
+  ['Charge the tenant:\n- Window blinds: Replace blinds (Bedroom): $40', 'Reviewed, NOT charged:\n- Carpet stain (Living room)',
+   'Deposit notes:\nTenant left a couch', 'Keys received: Yes', 'photographed (on the WO): No', '(WO 555-1)', 'Move-out: Fri Nov 20']
+    .forEach(s => assert.ok(m.text.includes(s), s + '\n---\n' + m.text));
+  // no charges = release the full deposit; test switch = only the test address
+  turn.move_out_check.damages = [];
+  const t2 = plain(D.buildDepositMail(turn, 'matt@greenpropertymgt.com'));
+  assert.ok(t2.text.includes('No tenant charges. Release the full deposit.'));
+  assert.deepEqual(t2.to, ['matt@greenpropertymgt.com']); assert.deepEqual(t2.cc, []);
+  assert.ok(t2.subject.startsWith('[TEST] '));
+  turn.move_out_check.deposit_pm = '';
+  assert.throws(() => D.buildDepositMail(turn, ''), /Pick the PM/);
 });
 
 console.log(n + ' tests passed');

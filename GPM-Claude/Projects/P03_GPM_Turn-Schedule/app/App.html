@@ -79,6 +79,8 @@ tr.miss td{background:var(--red-soft)}
 .room summary{align-items:center;gap:10px}
 .room.all summary{background:var(--green-soft);color:var(--green)}
 .room-foot{padding:10px 12px;border-top:1px solid var(--cream-2);display:flex;justify-content:flex-end}
+.room-note{padding:10px 12px 0}
+.room-note textarea{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;resize:vertical;min-height:44px}
 .cl-tot{margin-bottom:8px;font-weight:600}
 .foot-count{font-size:13px;color:var(--muted);flex-basis:100%}
 .foot-count b{color:var(--green)}
@@ -1104,6 +1106,8 @@ tr.miss td{background:var(--red-soft)}
     else {
       h += '<button class="btn" data-act="form-save">Save draft</button><button class="btn primary" data-act="form-submit">' + (submitted ? 'Save changes' : 'Submit') + '</button>';
       if (key === 'moveout') h += '<button class="btn" data-act="copy-charges">⧉ Copy confirmed tenant charges</button>';
+      if (key === 'moveout' && submitted) h += '<button class="btn" data-act="deposit-email">' + (d.deposit_email ? 'Resend deposit email to PM' : 'Email deposit charges to PM') + '</button>';
+      if (key === 'moveout' && d.deposit_email) h += '<span class="muted">Deposit email sent to ' + esc(d.deposit_email.pm || 'the PM') + ' ' + esc(new Date(d.deposit_email.sent_at).toLocaleString()) + '</span>';
       if (key === 'techprep' && submitted) h += '<button class="btn primary" data-act="wo-desc">⧉ AppFolio WO description</button><button class="btn" data-act="resend-email">Resend email</button>';
       if (submitted) h += '<span class="muted">Submitted ' + esc(new Date(submitted).toLocaleString()) + '</span>';
       if (key === 'techprep' && d.email_sent_at) h += '<span class="muted">Email sent ' + esc(new Date(d.email_sent_at).toLocaleString()) + '</span>';
@@ -1255,8 +1259,10 @@ tr.miss td{background:var(--red-soft)}
       // R1: Spencer's open/closed choice is kept (S.roomOpen lives as long as the turn is open, through saves and re-reads).
       // A room he never touched: open while unfinished, closed when complete.
       var isOpen = S.roomOpen[r.id] != null ? S.roomOpen[r.id] : left > 0;
-      var head = '<span>' + (left ? '' : '✓ ') + esc(r.label) + '</span><em>' + answered + '/' + r.items.length + ' · ' + cnt.fix + ' fix' + (cnt.nc ? ' · ' + cnt.nc + ' not checked' : '') + '</em>';
-      var foot = '<div class="room-foot">' + (left ? '<button class="btn sm" data-act="room-rest-ok" data-room="' + r.id + '">Mark the other ' + left + ' OK + next room</button>'
+      var head = '<span>' + (left ? '' : '✓ ') + esc(r.label) + '</span><em>' + answered + '/' + r.items.length + ' · ' + cnt.fix + ' fix' + (cnt.nc ? ' · ' + cnt.nc + ' not checked' : '') + ((d.room_notes || {})[r.id] ? ' · ✎ note' : '') + '</em>';
+      // 2026-11-30 Matt: one free-text note per room (pantry, odd fixtures: anything the item list misses)
+      var rnote = '<div class="room-note"><textarea rows="2" placeholder="Notes for this room (e.g. pantry door, extra fixture)" data-rnote="' + r.id + '" data-fid="rnote-' + r.id + '">' + esc((d.room_notes || {})[r.id] || '') + '</textarea></div>';
+      var foot = rnote + '<div class="room-foot">' + (left ? '<button class="btn sm" data-act="room-rest-ok" data-room="' + r.id + '">Mark the other ' + left + ' OK + next room</button>'
           : '<button class="btn sm" data-act="room-next" data-room="' + r.id + '">Next room ↓</button>') + '</div>';
       if (wide) {
         nav.push('<button class="cl-room' + (left ? '' : ' all') + (r.id === S.roomSel ? ' on' : '') + '" data-act="room-sel" data-room="' + r.id + '"><span>' + (left ? '' : '✓ ') + esc(r.label) + '</span>' +
@@ -1292,6 +1298,7 @@ tr.miss td{background:var(--red-soft)}
     if (r.extra) { var on = d.rooms_on = d.rooms_on || [], i = on.indexOf(r.id); if (i >= 0) on.splice(i, 1); }
     else (d.rooms_off = d.rooms_off || []).push(r.id);
     if (d.checklist) delete d.checklist[r.id];
+    if (d.room_notes) delete d.room_notes[r.id];
   }
   function roomAnswers(st) {
     var n = 0, fix = 0;
@@ -1712,6 +1719,9 @@ tr.miss td{background:var(--red-soft)}
       d.checklist = d.checklist || {};
       var croom = d.checklist[el.dataset.room] = d.checklist[el.dataset.room] || {};
       (croom[el.dataset.ii] = croom[el.dataset.ii] || {}).note = el.value;
+    } else if (el.dataset.rnote) {
+      d.room_notes = d.room_notes || {};
+      if (el.value.trim()) d.room_notes[el.dataset.rnote] = el.value; else delete d.room_notes[el.dataset.rnote];
     } else if (el.dataset.dmg) {
       d.damages[+el.dataset.dmg][el.dataset.col] = el.value;
     } else if (el.dataset.mc) {
@@ -1785,6 +1795,7 @@ tr.miss td{background:var(--red-soft)}
     if (!d.keys_received) out.push('Plan check: tick Keys received');
     var und = (d.damages || []).filter(damageUndecided).length;
     if (und) out.push('Final tenant damages: mark Charge or Don\'t charge on ' + und + ' item' + (und === 1 ? '' : 's'));
+    if (!d.deposit_pm) out.push('Final tenant damages: pick the PM to email the deposit charges to');
     return out;
   }
 
@@ -1804,7 +1815,7 @@ tr.miss td{background:var(--red-soft)}
       S.missing = null;
     }
     if (S.view === 'new') return createTurn(d);
-    var before = t.rent_ready_date, doneMsg = '', firstTechSubmit = false, sendPending = false, stepsBefore = clone(t.steps);
+    var before = t.rent_ready_date, doneMsg = '', firstTechSubmit = false, sendPending = false, sendDeposit = false, stepsBefore = clone(t.steps);
     if (key === 'scope') {
       pushUndo(t);
       t.scope = clone(d);
@@ -1831,6 +1842,7 @@ tr.miss td{background:var(--red-soft)}
         if (!tech.hoursEdited) { E.applyTechHours(tech, h); doneMsg = 'Submitted. Tech step set to ' + h + ' hours.'; }
       }
     } else if (key === 'moveout') {
+      sendDeposit = final && !d.deposit_email; // 2026-11-30: the FIRST final submit emails the PM; Resend is on purpose
       if (final) { d.submitted_at = d.submitted_at || new Date().toISOString(); d.done_by = 'Spencer'; } // move-out is Spencer alone; the move-out email reads it
       if (final && unapplied(d)) { // scope changed but not applied: keep the preview as pending_impact
         var pim = impactOf(t, d.changes), prevAlert = d.pending_impact && d.pending_impact.alert_sent_at;
@@ -1852,12 +1864,23 @@ tr.miss td{background:var(--red-soft)}
         if (!t.scope.schedule_emailed_at) emailSchedule(t);
         else askEmailUpdate(t, stepsBefore, before);
       }
-      if (sendPending) sendEmail('apiSendMoveOutEmail', t, function (r) {
+      var pend = sendPending ? sendEmail('apiSendMoveOutEmail', t, function (r) {
         var at = r.sentAt || new Date().toISOString();
         t.move_out_check.pending_impact.alert_sent_at = at;
         if (S.form && S.formKey === 'moveout:' + t.id && S.form.pending_impact) S.form.pending_impact.alert_sent_at = at;
-      }, 'pending');
+      }, 'pending') : Promise.resolve();
+      if (sendDeposit) pend.then(function () { sendDepositEmail(t); }); // one after the other: both stamp move_out_check
     }, function () {});
+  }
+
+  /** 2026-11-30: the PM's security deposit email (server reads the SAVED move-out check). Keeps the stamp locally,
+   *  on the open form copy too, so the next save of move_out_check does not wipe it. */
+  function sendDepositEmail(t) {
+    return sendEmail('apiSendDepositEmail', t, function (r) {
+      var st = { sent_at: r.sentAt || new Date().toISOString(), pm: r.pm || '', to: [].concat(r.to || []).join(',') };
+      t.move_out_check.deposit_email = st;
+      if (S.form && S.formKey === 'moveout:' + t.id) S.form.deposit_email = st;
+    });
   }
 
   function insertInOrder(t, step) {
@@ -2140,6 +2163,13 @@ tr.miss td{background:var(--red-soft)}
       if (S.formDirty) { toast('Save your changes first, so the description includes them.', true); return; }
       openWoDescription(t); return;
     }
+    if (a === 'deposit-email') {
+      if (S.formDirty) { toast('Save your changes first, so the email includes them.', true); return; }
+      var mo0 = t.move_out_check || {};
+      if (!mo0.deposit_pm) { toast('Pick the PM under Final tenant damages, then Save changes.', true); return; }
+      if (mo0.deposit_email && !confirm('Send the deposit email to ' + mo0.deposit_pm + ' again?')) return;
+      sendDepositEmail(t); return;
+    }
     if (a === 'copy-charges') {
       var ctext = tenantChargesText(t, S.formKey === 'moveout:' + t.id && S.form ? S.form : t.move_out_check || {});
       if (!ctext) { toast('No confirmed tenant charges on this turn (mark Charge under Final tenant damages)', true); return; }
@@ -2227,7 +2257,7 @@ tr.miss td{background:var(--red-soft)}
     var el = e.target;
     if (el.dataset.mc && el.dataset.col === 'hours') { formChange(el); return; } // live preview while typing hours
     if (el.dataset.dmg) { formChange(el); return; } // keep the text even if a tap re-renders before blur
-    if (el.dataset.fp || el.dataset.list || el.dataset.cin || el.dataset.mc || (el.dataset.trade && el.dataset.tf === 'note')) markDirty();
+    if (el.dataset.fp || el.dataset.list || el.dataset.cin || el.dataset.rnote || el.dataset.mc || (el.dataset.trade && el.dataset.tf === 'note')) markDirty();
   });
   // <details> toggle does not bubble: capture it to remember each checklist room's open/closed state
   document.addEventListener('toggle', function (e) { var r = e.target && e.target.dataset && e.target.dataset.roomId; if (r) S.roomOpen[r] = e.target.open; }, true);

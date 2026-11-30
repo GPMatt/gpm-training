@@ -177,6 +177,8 @@ function describeTechPrep(turn, rooms, settings) {
       if (e.s === 'fix') fixes.push(fixText_(item, e.note) + (e.charge ? ' (Charge Tenant)' : ''));
       if (e.s === 'nc') notChecked.push('- ' + r.label + ': ' + item + (hasVal_(e.note) ? ' (' + String(e.note).trim() + ')' : ''));
     });
+    var rn = (tp.room_notes || {})[r.id]; // 2026-11-30: free-text note per room (pantry, odd fixtures)
+    if (hasVal_(rn)) fixes.push('Note: ' + sentence_(String(rn).replace(/\s+/g, ' ')));
     if (fixes.length) top.push(r.label + ': ' + fixes.join(' '));
   });
   var keys = keysLine_(tp);
@@ -229,6 +231,41 @@ function buildTechPrepMail(turn, settings, testTo) {
   var r = applyTestTo_(TEAM_TO, TEAM_CC, testTo);
   var text = kindedBody_(r.testNote, d.subject, d.text);
   return { to: r.to, cc: r.cc, subject: threadSubject(turn, testTo), text: text, html: textToHtml_(text) };
+}
+
+// ---------- 2026-11-30 security deposit email to the PM (apiSendDepositEmail in Code.js) ----------
+
+// Spencer picks the PM on the Move-out / Deposit Check (deposit_pm). Keep the names identical to that field's
+// options in Config.html: describe.test.js fails if they drift.
+var PM_EMAILS = { Blake: 'blake@greenpropertymgt.com', Mike: 'mike@greenpropertymgt.com', Jody: 'jody@greenpropertymgt.com' };
+
+/** Body of the PM's deposit email, from the SAVED move_out_check. Charge rows = marked Charge; waived = Don't charge. */
+function describeDeposit(turn) {
+  var mo = turn.move_out_check || {}, place = placeOf_(turn);
+  var line = function (x) {
+    return '- ' + String(x.desc).trim() + (hasVal_(x.room) ? ' (' + String(x.room).trim() + ')' : '') + (hasVal_(x.note) ? ': ' + String(x.note).trim() : '');
+  };
+  var rows = (mo.damages || []).filter(function (x) { return x && hasVal_(x.desc); });
+  var charge = rows.filter(function (x) { return x.charge === true; }), waived = rows.filter(function (x) { return x.charge === false; });
+  var head = 'Final security deposit charges for ' + place + (hasVal_(turn.af_wo_number) ? ' (WO ' + turn.af_wo_number + ')' : '') + '.' +
+    (hasVal_(turn.move_out_date) ? '\nMove-out: ' + fmtDay_(String(turn.move_out_date).slice(0, 10)) : '') +
+    '\nChecked by ' + (mo.done_by || 'Spencer') + (hasVal_(mo.done_date) ? ' on ' + fmtDay_(String(mo.done_date).slice(0, 10)) : '') + '.';
+  var blocks = [head];
+  blocks.push(charge.length ? 'Charge the tenant:\n' + charge.map(line).join('\n') : 'No tenant charges. Release the full deposit.');
+  if (waived.length) blocks.push('Reviewed, NOT charged:\n' + waived.map(line).join('\n'));
+  if (hasVal_(mo.deposit_notes)) blocks.push('Deposit notes:\n' + String(mo.deposit_notes).trim());
+  blocks.push('Keys received: ' + (mo.keys_received ? 'Yes' : 'No') + '\nWhole empty unit photographed (on the WO): ' + (mo.photos_whole_unit ? 'Yes' : 'No'));
+  return { subject: 'Security deposit: ' + place + turnTag(turn), text: blocks.join('\n\n'), charges: charge.length };
+}
+
+/** Everything apiSendDepositEmail sends: To the picked PM, cc Spencer + Matt, test switch applied. */
+function buildDepositMail(turn, testTo) {
+  var mo = turn.move_out_check || {}, pm = mo.deposit_pm, to = PM_EMAILS[pm];
+  if (!to) throw new Error('Pick the PM on the Move-out check (Final tenant damages) first.');
+  var d = describeDeposit(turn);
+  var r = applyTestTo_([to], ['spencer@greenpropertymgt.com'].concat(TEAM_CC), testTo);
+  var text = (r.testNote ? r.testNote + '\n\n' : '') + d.text;
+  return { to: r.to, cc: r.cc, pm: pm, subject: (String(testTo || '').trim() ? '[TEST] ' : '') + d.subject, text: text, html: textToHtml_(text) };
 }
 
 // ---------- Move-out scope change email (apiSendMoveOutEmail in Code.js) ----------

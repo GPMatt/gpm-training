@@ -237,10 +237,12 @@ var FORMS = {
         { id: 'exceptions', type: 'oldexceptions' }
       ]},
       // "Does the rent-ready date still hold?" removed 2026-11-10 (the scope check + preview cover it); old rr_holds values stay in the data.
-      { title: 'Final tenant damages', help: 'The final list for the deposit. Scope damages, Tech Prep charge-tenant lines and missing keys are brought in here: mark each one Charge or Don\'t charge. Add anything new you find.', fields: [
+      { title: 'Final tenant damages', help: 'The final list for the deposit. Scope damages, Tech Prep charge-tenant lines and missing keys are brought in here: mark each one Charge or Don\'t charge. Add anything new you find. Submit emails the PM you pick the final charges (or "no charges").', fields: [
         { id: 'damages', type: 'damages', required: true },
         { id: 'photos_whole_unit', type: 'checkbox', label: 'Whole empty unit photographed (on the WO)' },
-        { id: 'deposit_notes', type: 'textarea', label: 'Deposit notes' }
+        { id: 'deposit_notes', type: 'textarea', label: 'Deposit notes' },
+        // 2026-11-30 Matt: Submit emails this PM the final charges (names = PM_EMAILS in Describe.js)
+        { id: 'deposit_pm', type: 'select', label: 'PM to email the deposit charges to', options: ['Blake', 'Mike', 'Jody'], required: true, half: true }
       ]}
     ]
   }
