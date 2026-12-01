@@ -167,7 +167,7 @@ function fetchActiveProperties_() {
   const url = clean(p.getProperty('SUPABASE_URL')), key = clean(p.getProperty('SUPABASE_SERVICE_KEY'));
   if (!url || !key) throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_KEY in Script Properties');
   const res = UrlFetchApp.fetch(
-    `${url}/rest/v1/dim_property?select=canonical_address,af_property_name,property_type,af_account,pm_name&active=eq.true&limit=5000`,
+    `${url}/rest/v1/dim_property?select=property_id,canonical_address,af_property_name,property_type,af_account,pm_name&active=eq.true&limit=5000`,
     { headers: { apikey: key, Authorization: 'Bearer ' + key }, muteHttpExceptions: true });
   if (res.getResponseCode() !== 200) throw new Error('Supabase ' + res.getResponseCode() + ': ' + res.getContentText());
   const rows = JSON.parse(res.getContentText());

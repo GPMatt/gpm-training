@@ -29,9 +29,18 @@ function buildProposal_() {
   const sbKeys = new Map();
   sb.forEach(p => sbKeys.set(addressKey_(p.canonical_address), p));
 
+  // App11 properties in the property_rollout ledger are approved there, not here.
+  const ledger = fetchRolloutLedger_();
+  const ledgerIds = new Set(ledger.map(p => p.property_id));
+  const ledgerKeys = new Set();
+  ledger.forEach(p => {
+    ledgerKeys.add(addressKey_(p.canonical_address));
+    ledgerKeys.add(addressKey_(propertyAddress_(p)));
+  });
+
   const changes = [];
   sbKeys.forEach((p, k) => {
-    if (listKeys.has(k) || ignore.has(k)) return;
+    if (listKeys.has(k) || ignore.has(k) || ledgerIds.has(p.property_id)) return;
     changes.push({
       id: 'a' + changes.length, kind: 'add', key: k,
       address: propertyAddress_(p),
@@ -44,10 +53,34 @@ function buildProposal_() {
   });
   // Extra addresses aren't AppFolio properties, so they're never proposed for removal.
   listKeys.forEach((v, k) => {
-    if (sbKeys.has(k) || extras.has(k) || ignore.has(k)) return;
+    if (sbKeys.has(k) || extras.has(k) || ignore.has(k) || ledgerKeys.has(k)) return;
     changes.push({ id: 'r' + changes.length, kind: 'remove', key: k, address: v.addr, pm: v.pm });
   });
   return { changes: changes, listCount: list.length, sbCount: sb.length };
+}
+
+// dim_property rows (any active state) that have a property_rollout row, any
+// status. Missing table or any failed read = no ledger rows: the proposal then
+// behaves exactly as before the ledger existed.
+function fetchRolloutLedger_() {
+  try {
+    const p = PropertiesService.getScriptProperties();
+    const clean = v => String(v || '').trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
+    const url = clean(p.getProperty('SUPABASE_URL')), key = clean(p.getProperty('SUPABASE_SERVICE_KEY'));
+    const get = path => {
+      const res = UrlFetchApp.fetch(`${url}/rest/v1/${path}`,
+        { headers: { apikey: key, Authorization: 'Bearer ' + key }, muteHttpExceptions: true });
+      if (res.getResponseCode() !== 200) throw new Error(path.split('?')[0] + ' ' + res.getResponseCode() + ': ' + res.getContentText());
+      return JSON.parse(res.getContentText());
+    };
+    const ids = new Set(get('property_rollout?select=property_id&limit=5000').map(r => r.property_id));
+    if (!ids.size) return [];
+    return get('dim_property?select=property_id,canonical_address,af_property_name&limit=5000')
+      .filter(r => ids.has(r.property_id));
+  } catch (e) {
+    Logger.log('property_rollout ledger not read, proposing as before: ' + e.message);
+    return [];
+  }
 }
 
 // "2159 Galewood - 2159 Galewood Ave SW Wyoming, MI 49509" -> full address.
