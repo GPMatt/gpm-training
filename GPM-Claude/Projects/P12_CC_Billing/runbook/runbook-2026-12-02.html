@@ -1,0 +1,2560 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}</style></head><body>
+<title>GPM CC Billing — Operator Runbook</title>
+
+<style>
+/* ============================================================
+   Tokens — complete light palette on bare :root.
+   Dark redefines tokens only, never components.
+   ============================================================ */
+:root {
+  --paper:      #FBFAF7;
+  --surface:    #FFFFFF;
+  --surface-2:  #F3F1EA;
+  --ink:        #1B201C;
+  --ink-soft:   #4B534C;
+  --ink-faint:  #78806F;
+  --rule:       #E3E0D6;
+  --rule-hard:  #C9C5B7;
+  --accent:     #2E5C3E;
+  --accent-bg:  #E8F0E8;
+  --warn:       #A8541B;
+  --warn-bg:    #FBF0E4;
+  --stop:       #94211C;
+  --stop-bg:    #FBE9E7;
+  --ok:         #3F6B4A;
+  --ok-bg:      #E9F2E9;
+  --code-bg:    #EFEDE4;
+  --shadow:     0 1px 2px rgba(27,32,28,.06), 0 6px 18px rgba(27,32,28,.05);
+
+  --serif: ui-serif, "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans:  -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono:  ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+  --measure: 68ch;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper:     #141815;
+    --surface:   #1B201C;
+    --surface-2: #222823;
+    --ink:       #E7E5DB;
+    --ink-soft:  #ABB2A9;
+    --ink-faint: #838B81;
+    --rule:      #2E352F;
+    --rule-hard: #414940;
+    --accent:    #7FBB8E;
+    --accent-bg: #1E2A21;
+    --warn:      #E0985F;
+    --warn-bg:   #2C231A;
+    --stop:      #E88079;
+    --stop-bg:   #2E1D1C;
+    --ok:        #86BC93;
+    --ok-bg:     #1D271F;
+    --code-bg:   #232A24;
+    --shadow:    0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25);
+  }
+}
+
+:root[data-theme="dark"] {
+  --paper:     #141815;
+  --surface:   #1B201C;
+  --surface-2: #222823;
+  --ink:       #E7E5DB;
+  --ink-soft:  #ABB2A9;
+  --ink-faint: #838B81;
+  --rule:      #2E352F;
+  --rule-hard: #414940;
+  --accent:    #7FBB8E;
+  --accent-bg: #1E2A21;
+  --warn:      #E0985F;
+  --warn-bg:   #2C231A;
+  --stop:      #E88079;
+  --stop-bg:   #2E1D1C;
+  --ok:        #86BC93;
+  --ok-bg:     #1D271F;
+  --code-bg:   #232A24;
+  --shadow:    0 1px 2px rgba(0,0,0,.3), 0 6px 18px rgba(0,0,0,.25);
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.62;
+  -webkit-font-smoothing: antialiased;
+}
+
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+a:focus-visible, button:focus-visible, input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+h1, h2, h3, h4 { font-family: var(--serif); text-wrap: balance; margin: 0; font-weight: 600; }
+
+/* ============================================================
+   Shell
+   ============================================================ */
+.shell {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 56px;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 32px 140px;
+  align-items: start;
+}
+
+@media (max-width: 940px) {
+  .shell { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 20px 100px; }
+}
+
+/* ---- Masthead ---- */
+.masthead {
+  grid-column: 1 / -1;
+  padding: 52px 0 30px;
+  border-bottom: 1px solid var(--rule-hard);
+  margin-bottom: 40px;
+}
+.eyebrow {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  margin: 0 0 14px;
+}
+.masthead h1 {
+  font-size: clamp(31px, 5vw, 46px);
+  line-height: 1.08;
+  letter-spacing: -.015em;
+  margin-bottom: 14px;
+}
+.standfirst {
+  max-width: var(--measure);
+  font-size: 18px;
+  color: var(--ink-soft);
+  margin: 0 0 26px;
+}
+.masthead-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--ink-faint);
+}
+
+/* ---- Sidebar ---- */
+.rail {
+  position: sticky;
+  top: 24px;
+  align-self: start;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+  padding-bottom: 20px;
+}
+@media (max-width: 940px) {
+  .rail { position: static; max-height: none; margin-bottom: 44px; }
+}
+
+.search-wrap { margin-bottom: 26px; }
+.search-input {
+  width: 100%;
+  padding: 9px 12px;
+  font-family: var(--sans);
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--rule-hard);
+  border-radius: 3px;
+}
+.search-input::placeholder { color: var(--ink-faint); }
+.search-hint {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+  margin-top: 7px;
+}
+
+.rail-group { margin-bottom: 24px; }
+.rail-label {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  padding-bottom: 7px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--rule);
+}
+.rail-group ol, .rail-group ul { list-style: none; margin: 0; padding: 0; }
+.rail-group li { margin: 0; }
+.rail-group a {
+  display: block;
+  padding: 3.5px 0;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  text-decoration: none;
+}
+.rail-group a:hover { color: var(--accent); text-decoration: underline; }
+.rail-num {
+  display: inline-block;
+  width: 20px;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+}
+
+/* ---- Main column ---- */
+.main { min-width: 0; }
+.main > * { max-width: var(--measure); }
+.main > .wide, .main > section > .wide { max-width: none; }
+
+section { margin-bottom: 68px; scroll-margin-top: 20px; }
+section > * { max-width: var(--measure); }
+section > .wide { max-width: none; }
+
+/* Section head: the ledger double-rule */
+.sec-head { border-bottom: 3px double var(--rule-hard); padding-bottom: 10px; margin-bottom: 26px; max-width: none; }
+.sec-head .eyebrow { margin-bottom: 8px; }
+.sec-head h2 { font-size: clamp(23px, 3vw, 29px); letter-spacing: -.01em; }
+
+h3 {
+  font-size: 20px;
+  margin: 40px 0 12px;
+  letter-spacing: -.005em;
+  scroll-margin-top: 20px;
+}
+h4 {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin: 26px 0 8px;
+}
+p { margin: 0 0 14px; }
+ul, ol { margin: 0 0 16px; padding-left: 22px; }
+li { margin-bottom: 7px; }
+li > ul, li > ol { margin-top: 7px; }
+
+/* ---- Mono conventions: cells, menu items, statuses ---- */
+code, .cell, .menu, .val {
+  font-family: var(--mono);
+  font-size: .875em;
+  background: var(--code-bg);
+  padding: 1.5px 5px;
+  border-radius: 2.5px;
+  white-space: nowrap;
+}
+.menu { color: var(--accent); font-weight: 500; }
+.cell { color: var(--ink-soft); }
+
+/* ---- Numbered steps ---- */
+.step { margin-bottom: 56px; scroll-margin-top: 20px; max-width: none; }
+.step > * { max-width: var(--measure); }
+.step > .wide { max-width: none; }
+.step-head {
+  display: flex;
+  gap: 16px;
+  align-items: baseline;
+  border-top: 1px solid var(--rule-hard);
+  padding-top: 16px;
+  margin-bottom: 16px;
+  max-width: none;
+}
+.step-n {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .1em;
+  color: var(--accent);
+  flex: 0 0 auto;
+  padding-top: 5px;
+}
+.step-head h3 { margin: 0; font-size: 22px; }
+.step-head .who {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--ink-faint);
+  margin-top: 3px;
+  letter-spacing: .04em;
+}
+
+/* ---- Callouts ---- */
+.warn, .stop, .note, .ok-box {
+  border-left: 3px solid;
+  padding: 13px 16px 13px 15px;
+  margin: 18px 0;
+  border-radius: 0 3px 3px 0;
+  font-size: 15px;
+}
+.warn   { border-color: var(--warn); background: var(--warn-bg); }
+.stop   { border-color: var(--stop); background: var(--stop-bg); }
+.note   { border-color: var(--rule-hard); background: var(--surface-2); }
+.ok-box { border-color: var(--ok); background: var(--ok-bg); }
+.warn > :last-child, .stop > :last-child, .note > :last-child, .ok-box > :last-child { margin-bottom: 0; }
+
+.cl-label {
+  display: block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.warn .cl-label { color: var(--warn); }
+.stop .cl-label { color: var(--stop); }
+.note .cl-label { color: var(--ink-faint); }
+.ok-box .cl-label { color: var(--ok); }
+
+/* ---- Jump links to the exceptions half ---- */
+.jump {
+  font-family: var(--mono);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* ---- Tables ---- */
+.tbl-wrap { overflow-x: auto; margin: 18px 0 22px; max-width: none; }
+table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 540px;
+  font-size: 14.5px;
+}
+th, td {
+  text-align: left;
+  padding: 9px 14px 9px 0;
+  border-bottom: 1px solid var(--rule);
+  vertical-align: top;
+}
+th {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  border-bottom: 1px solid var(--rule-hard);
+  font-weight: 600;
+  white-space: nowrap;
+}
+td.num, th.num { font-variant-numeric: tabular-nums; }
+tbody tr:last-child td { border-bottom: none; }
+
+/* ---- Status chips: literal sheet colors ---- */
+.chip {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 12px;
+  padding: 2px 8px;
+  border-radius: 2.5px;
+  color: #1B201C;
+  border: 1px solid rgba(27,32,28,.18);
+  white-space: nowrap;
+}
+.c-pending  { background: #fff2cc; }
+.c-ready    { background: #d0e0e3; }
+.c-sent     { background: #d9ead3; }
+.c-error    { background: #f4cccc; }
+.c-nonbill, .c-non-billable { background: #efefef; }
+.c-prior    { background: #d9d2e9; }
+.c-credited { background: #b4a7d6; }
+.c-netted   { background: #cfe2f3; }
+
+/* ---- Risk chips on menu items ---- */
+.risk {
+  display: inline-block;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  padding: 1.5px 7px;
+  border-radius: 2.5px;
+  border: 1px solid;
+  white-space: nowrap;
+}
+.r-free { color: var(--ok);   border-color: var(--ok);   background: var(--ok-bg); }
+.r-cost { color: var(--warn); border-color: var(--warn); background: var(--warn-bg); }
+.r-irr  { color: var(--stop); border-color: var(--stop); background: var(--stop-bg); }
+
+/* ---- Exception cards ---- */
+.exc {
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--surface);
+  padding: 20px 22px;
+  margin-bottom: 18px;
+  scroll-margin-top: 20px;
+  box-shadow: var(--shadow);
+  max-width: none;
+}
+.exc > * { max-width: var(--measure); }
+.exc > .tbl-wrap { max-width: none; }
+.exc h3 { margin: 0 0 4px; font-size: 18px; }
+.exc .symptom {
+  font-size: 14px;
+  color: var(--ink-faint);
+  margin-bottom: 14px;
+  font-style: italic;
+}
+.exc > :last-child { margin-bottom: 0; }
+
+/* ---- Sheet-tab spec blocks ---- */
+.spec { display: grid; gap: 0; margin: 16px 0 24px; max-width: none; }
+.spec-row {
+  display: grid;
+  grid-template-columns: 84px minmax(0,1fr);
+  gap: 16px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14.5px;
+}
+.spec-row:last-child { border-bottom: none; }
+.spec-key { font-family: var(--mono); font-size: 12.5px; color: var(--ink-faint); padding-top: 2px; }
+@media (max-width: 600px) {
+  .spec-row { grid-template-columns: minmax(0,1fr); gap: 3px; }
+}
+
+/* ---- Search behavior ---- */
+.hidden-by-search { display: none !important; }
+mark {
+  background: var(--accent-bg);
+  color: var(--ink);
+  padding: 0 1px;
+  border-radius: 2px;
+  box-shadow: inset 0 -1px 0 var(--accent);
+}
+#noresults {
+  display: none;
+  padding: 26px 0;
+  color: var(--ink-faint);
+  font-family: var(--mono);
+  font-size: 14px;
+}
+#noresults.on { display: block; }
+
+.searching .rail-group.filterable { opacity: .45; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+html { scroll-behavior: smooth; }
+</style>
+
+<div class="shell">
+
+  <header class="masthead">
+    <p class="eyebrow">GPM · P12 BillBack · Operator Runbook · updated 2 Dec 2026</p>
+    <h1>Credit-card receipts to owner invoices, one cycle at a time</h1>
+    <p class="standfirst">
+      Everything you click, in the order you click it, plus what to do when a cycle doesn't go
+      the ordinary way. Read Steps&nbsp;1–8 straight through the first time; after that you'll
+      live in the matching loop at Steps&nbsp;4 and&nbsp;5.
+    </p>
+    <div class="masthead-meta">
+      <span>Sheet: GPM CC Receipts</span>
+      <span>Menu: GPM Billing</span>
+      <span>Cadence: monthly, ~1 statement</span>
+      <span>Time: 30–90 min of attention</span>
+      <span>Replaces the 18 Aug 2026 edition</span>
+    </div>
+  </header>
+
+  <nav class="rail" aria-label="Contents">
+    <div class="search-wrap">
+      <input id="search" class="search-input" type="search" placeholder="Search this runbook…"
+             aria-label="Search this runbook" autocomplete="off">
+      <p class="search-hint">Press <strong>/</strong> to focus · Esc to clear</p>
+    </div>
+
+    <div class="rail-group filterable">
+      <p class="rail-label">Start here</p>
+      <ul>
+        <li><a href="#orientation">What the system does</a></li>
+        <li><a href="#changed">What changed since August</a></li>
+        <li><a href="#rules">The six standing rules</a></li>
+      </ul>
+    </div>
+
+    <div class="rail-group filterable">
+      <p class="rail-label">The monthly cycle</p>
+      <ol>
+        <li><a href="#step-1"><span class="rail-num">1</span>Health Check</a></li>
+        <li><a href="#step-2"><span class="rail-num">2</span>Drop in the statement</a></li>
+        <li><a href="#step-3"><span class="rail-num">3</span>Parse Statement</a></li>
+        <li><a href="#step-4"><span class="rail-num">4</span>Match with Claude</a></li>
+        <li><a href="#step-5"><span class="rail-num">5</span>Fix and Re-run Matching</a></li>
+        <li><a href="#step-6"><span class="rail-num">6</span>Send Chase Emails</a></li>
+        <li><a href="#step-7"><span class="rail-num">7</span>Invoice &amp; Send</a></li>
+        <li><a href="#step-8"><span class="rail-num">8</span>Confirm and close out</a></li>
+      </ol>
+    </div>
+
+    <div class="rail-group filterable">
+      <p class="rail-label">When it's not ordinary</p>
+      <ul>
+        <li><a href="#exceptions">All situations (index)</a></li>
+        <li><a href="#x-override">Amount is off: Override Amount</a></li>
+        <li><a href="#x-date">Date outside the window</a></li>
+        <li><a href="#x-store">Store names disagree</a></li>
+        <li><a href="#x-lookalike">Look-alike receipts</a></li>
+        <li><a href="#x-missing">Missing receipt</a></li>
+        <li><a href="#x-no-charge">Bill with no charge</a></li>
+        <li><a href="#x-orphan">Ready with no charge</a></li>
+        <li><a href="#x-prior">Prior Period</a></li>
+        <li><a href="#x-credits">Refunds &amp; credits</a></li>
+        <li><a href="#x-error">Error rows</a></li>
+        <li><a href="#x-stalled">Cycle stalled</a></li>
+        <li><a href="#x-after-send">Owner email / packet missing</a></li>
+      </ul>
+    </div>
+
+    <div class="rail-group filterable">
+      <p class="rail-label">Reference</p>
+      <ul>
+        <li><a href="#ref-menu">Every menu item</a></li>
+        <li><a href="#ref-editor">Run from the editor</a></li>
+        <li><a href="#ref-status">Every status</a></li>
+        <li><a href="#ref-tabs">Every tab</a></li>
+        <li><a href="#ref-matching">How Reconciliation decides</a></li>
+        <li><a href="#ref-config">Config keys</a></li>
+        <li><a href="#ref-email">Who gets emailed</a></li>
+        <li><a href="#upkeep">Data upkeep</a></li>
+        <li><a href="#setup">Setting up from scratch</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <main class="main">
+
+    <!-- ==================== ORIENTATION ==================== -->
+    <section id="orientation">
+      <div class="sec-head">
+        <p class="eyebrow">Orientation</p>
+        <h2>What the system does, in one pass</h2>
+      </div>
+
+      <p>
+        Employees buy things on the company credit card and submit a photo of each receipt through
+        a Google Form, signed in with their GPM Google account. Once a month the bank sends one
+        statement PDF listing every charge on the card. This system's whole job is to
+        <strong>pair each submitted receipt with the real charge that matches it</strong>, then bill
+        the property owner for it in QuickBooks: one invoice per owner, with the receipt images
+        attached.
+      </p>
+      <p>
+        After the invoices go out it also emails the receipts to Alaina, sends a branded email to
+        the owners who get their invoices directly, files the photos in Drive, and moves finished
+        rows off the Submissions tab into <strong>Billed Archive</strong>.
+      </p>
+
+      <h3>What happens without you</h3>
+      <p>These jobs run on their own. You don't start them and you don't wait for them:</p>
+      <div class="tbl-wrap wide">
+        <table>
+          <thead>
+            <tr><th>When</th><th>What runs</th><th>What it does</th></tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="num">on submit</td>
+              <td>Intake</td>
+              <td>Writes the Submissions row, files the photo in Drive, and emails the submitter a
+                  "Receipt received" confirmation.</td>
+            </tr>
+            <tr>
+              <td class="num">~4:00 am</td>
+              <td>Enrich Receipts</td>
+              <td>Reads each new receipt photo and writes an itemized breakdown into
+                  <span class="cell">col H</span>, the date printed on the receipt
+                  (<span class="cell">col S</span>) and the store (<span class="cell">col T</span>).</td>
+            </tr>
+            <tr>
+              <td class="num">~5:00 am</td>
+              <td>Assign GL Codes</td>
+              <td>Writes an internal accounting code for each enriched row into
+                  <span class="cell">col I</span>, one line per item on the receipt. Never reaches
+                  QuickBooks, never blocks a bill.</td>
+            </tr>
+            <tr>
+              <td class="num">~7:00 am</td>
+              <td>Packet crash check</td>
+              <td>Emails Matt if last cycle's owner emails or receipt packet stopped and nothing is
+                  scheduled to finish them.</td>
+            </tr>
+            <tr>
+              <td class="num">every 15 min</td>
+              <td>File-organize retry</td>
+              <td>Files any receipt photo Drive wasn't ready to hand over at submit time.</td>
+            </tr>
+            <tr>
+              <td class="num">every 15 min</td>
+              <td>Billing watchdog</td>
+              <td>Notices if a running billing cycle dies partway and emails Matt. Reports only. It
+                  never restarts anything.</td>
+            </tr>
+            <tr>
+              <td class="num">~10 min after</td>
+              <td>Prior Period digest</td>
+              <td>When a receipt arrives dated inside a statement that already billed, Laura gets
+                  one batched email about it.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note">
+        <span class="cl-label">Why this matters to you</span>
+        A receipt submitted today has no description, no receipt date, no store and no GL code until
+        tomorrow morning. Matching leans on the receipt date and the store, so a same-day receipt may
+        not match cleanly until the 4am pass has read it. <strong>The amount is never affected.</strong>
+      </div>
+
+      <h3>The tabs you actually work in</h3>
+      <p>
+        <strong>Submissions</strong> is the ledger. One row per receipt, with a
+        <span class="cell">Status</span> in <span class="cell">col O</span> that decides whether it
+        bills. <strong>This is where you fix things</strong>: the amount, the receipt date, the store,
+        the status.
+      </p>
+      <p>
+        <strong>Reconciliation</strong> is a scratch pad, rebuilt from zero every time you parse a
+        statement or re-run matching. One row per charge on the card. You read it; the only thing
+        you type there is an <a class="jump" href="#x-override">Override Amount →</a>
+      </p>
+      <p>
+        <strong>Needs a Look</strong> is the to-do list, rebuilt on every run. It lists only the
+        charges that still need something, says which ones <strong>block Invoice &amp; Send</strong>,
+        and gives the fix for each. Nothing on it is typed by you.
+      </p>
+    </section>
+
+    <!-- ==================== WHAT CHANGED ==================== -->
+    <section id="changed">
+      <div class="sec-head">
+        <p class="eyebrow">If you used the August runbook</p>
+        <h2>What changed since 18 August</h2>
+      </div>
+      <ul>
+        <li><strong>No more Approve tick on purchases.</strong> A flagged charge is cleared by fixing
+            the wrong detail on Submissions, then Re-run Matching. A tick left in the Approve column
+            is ignored, and the report says so. Refunds still have their tick.</li>
+        <li><strong>Four statuses on the Reconciliation tab:</strong> Matched, Needs a look, Missing
+            receipt, No bill. The old Near miss / Double Matched / Merchant Mismatch / Date Mismatch
+            are all "Needs a look" now, with the reason in the note.</li>
+        <li><strong>Needs a Look tab, and it blocks.</strong> Invoice &amp; Send refuses while any
+            blocking item is open. Missing receipt never blocks.</li>
+        <li><strong>Override Amount only accepts the exact card charge</strong>, and only on that
+            cardholder's own Pending receipt.</li>
+        <li><strong>A wider date window:</strong> a receipt may be dated up to 7 days before the
+            charge, or up to 4 days after.</li>
+        <li><strong>Exact splits match on their own.</strong> Several receipts adding up to one charge
+            (or one receipt covering several charges) bill when there is exactly one way to add up.</li>
+        <li><strong>A Ready row with no matching charge goes back to Pending.</strong> Hand-typing
+            Ready is no longer a way to bill without a charge.</li>
+        <li><strong>The Merchant Map no longer fills itself.</strong> Add rows by hand.</li>
+        <li><strong>New Step 4: matching with Claude</strong> (Matt, in Claude Code).</li>
+        <li><strong>Invoice &amp; Send shows a pre-flight popup</strong> with per-owner totals before
+            anything is created.</li>
+        <li><strong>Owner route:</strong> properties ticked "Send to Owner" on PropertyMap get a branded
+            email straight to the owner, with the invoice PDF and every receipt photo.</li>
+        <li><strong>Clean-up:</strong> after each cycle, settled rows move off Submissions into
+            <strong>Billed Archive</strong>. New menu items: Clear Settled Rows, Archive Row(s) Now.</li>
+        <li><strong>GL per item:</strong> <span class="cell">col I</span> now holds one code per receipt
+            item.</li>
+        <li><strong>Gone:</strong> Maintenance → Sync Form Choices (use Sync Property Confirm Sections),
+            the Cardholders name dropdown on the form (identity now comes from the sign-in email).</li>
+      </ul>
+    </section>
+
+    <!-- ==================== RULES ==================== -->
+    <section id="rules">
+      <div class="sec-head">
+        <p class="eyebrow">Non-negotiable</p>
+        <h2>The six standing rules</h2>
+      </div>
+
+      <p>
+        Everything below follows from these. If something you're about to do would break one, stop
+        and ask Matt instead.
+      </p>
+
+      <h4>1 · Nothing bills without a matching statement charge</h4>
+      <p>
+        A receipt only becomes billable (<span class="chip c-ready">Ready</span>) once the matcher
+        has found the actual bank charge behind it. No exceptions. A receipt that must be billed but
+        has no charge on any statement is billed by hand in QuickBooks and then set to
+        <span class="chip c-prior">Prior Period</span>. <a class="jump" href="#x-no-charge">How →</a>
+      </p>
+
+      <h4>2 · Fix the detail, never approve around it</h4>
+      <p>
+        When a charge is flagged, something on the receipt row is wrong: the amount, the date, the
+        store, or a duplicate row. Fix that on Submissions (or with Override Amount), then
+        <span class="menu">Re-run Matching</span>. There is no "bill anyway".
+      </p>
+
+      <h4>3 · The billed amount is always Submissions col K</h4>
+      <p>
+        <span class="cell">Amount (Parsed)</span> is a human-entered number. No automatic process
+        calculates it or copies the bank's figure into it. The one exception is
+        <a class="jump" href="#x-override">Override Amount →</a>, which is a figure you type, and it
+        must equal the card charge to the cent.
+      </p>
+
+      <h4>4 · "Col K" means two different things. Always say which tab</h4>
+      <div class="warn">
+        <span class="cl-label">Naming hazard</span>
+        On <strong>Submissions</strong>, <span class="cell">col K</span> is the dollar amount that
+        gets billed. On <strong>Reconciliation</strong>, <span class="cell">col K</span> is the link
+        that opens the receipt photo. They are unrelated. Never say "col K" without naming the tab.
+      </div>
+
+      <h4>5 · There are two Lauras</h4>
+      <p>
+        <strong>Laura</strong> (president) is the one on summary emails, owner-route emails, the
+        <span class="cell">CC Laura</span> checkbox and <span class="cell">LAURA_EMAIL</span>.
+        <strong>Laura C</strong> is a maintenance tech and an ordinary cardholder. On the statement
+        she prints differently. Don't merge them on the Cardholders tab.
+      </p>
+
+      <h4>6 · Invoice &amp; Send before you parse the next statement</h4>
+      <div class="stop">
+        <span class="cl-label">Order matters</span>
+        A Ready row only stays Ready while a Matched charge on the Reconciliation tab points at it.
+        Parse the next statement first and last cycle's Ready rows have no charge on the new tab, so
+        the first match run sets them back to <span class="chip c-pending">Pending</span>. Finish
+        Step 7 for one statement before Step 3 of the next.
+      </div>
+    </section>
+
+    <!-- ==================== THE CYCLE ==================== -->
+    <section id="cycle">
+      <div class="sec-head">
+        <p class="eyebrow">The monthly cycle · Steps 1–8</p>
+        <h2>Start to finish</h2>
+      </div>
+
+      <p>
+        Do these in order. Steps 4 and 5 loop: match, fix, re-run, match again. That loop is free.
+        Everything before Step 6 can be undone or repeated. Steps 6 and 7 cannot.
+      </p>
+
+      <!-- STEP 1 -->
+      <div class="step" id="step-1">
+        <div class="step-head">
+          <span class="step-n">STEP 1</span>
+          <div>
+            <h3>Run Health Check</h3>
+            <p class="who">GPM Billing → Health Check · <span class="risk r-free">free · read-only</span></p>
+          </div>
+        </div>
+
+        <p>
+          Safe to run any time, as often as you like. It writes nothing. Read the whole report
+          before you go further. Several problems only ever show up here.
+        </p>
+
+        <p>The last line tells you where you stand:</p>
+        <ul>
+          <li><span class="val">=== INTAKE READY ===</span>: the blocking checks passed. Warnings above may still deserve attention.</li>
+          <li><span class="val">=== ACTION REQUIRED — see items flagged above ===</span>: something blocking is wrong. Do not go on.</li>
+        </ul>
+
+        <h4>What each section is telling you</h4>
+        <div class="tbl-wrap wide">
+          <table>
+            <thead>
+              <tr><th>Section</th><th>Blocking?</th><th>What to do</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>*** STOP</strong> or <strong>*** TEST MODE IS ARMED ***</strong> banner</td><td>STOP: yes</td>
+                <td>STOP means <span class="cell">TEST_EMAIL_OVERRIDE</span> is set while
+                    <span class="cell">TEST_MODE</span> is off: every email would go to one inbox.
+                    Clear it on the Config tab. Never run a cycle past this.</td>
+              </tr>
+              <tr>
+                <td><strong>Config (Intake)</strong>, <strong>Secrets</strong>, <strong>Form</strong>,
+                    <strong>Trigger</strong></td><td>Yes</td>
+                <td>A missing setting, QuickBooks or Claude credential, an unreachable form, or no
+                    form-submit trigger. Matt's job.</td>
+              </tr>
+              <tr>
+                <td><strong>Config (Billing)</strong></td><td>No</td>
+                <td>A missing email address just means that person silently gets nothing. Fill it.</td>
+              </tr>
+              <tr>
+                <td><strong>Submissions Tab</strong></td><td>Header: yes</td>
+                <td>Read the counts. <span class="chip c-error">Error</span> rows need
+                    <a class="jump" href="#x-error">Fix / Retry →</a>. A "dated before…" warning lists
+                    stragglers: <a class="jump" href="#x-prior">Prior Period →</a>. "N row(s) Ready but
+                    not yet billed" is normal between Step 5 and Step 7.</td>
+              </tr>
+              <tr>
+                <td><strong>PropertyMap</strong></td><td>No</td>
+                <td>Missing QB Customer IDs mean those properties can't bill.
+                    <a class="jump" href="#upkeep-propertymap">Fix →</a></td>
+              </tr>
+              <tr>
+                <td><strong>Owner Emails</strong></td><td>No</td>
+                <td>How many owners are on the owner route, and warnings: a missing
+                    "Send to Owner" / "Owner Email" header, ticks on only some of an owner's
+                    properties, a tick with no Owner Email, different emails across one owner.</td>
+              </tr>
+              <tr>
+                <td><strong>GPM Contracted Work</strong></td><td>No</td>
+                <td>Ready rows waiting for you to type in who gets billed.
+                    <a class="jump" href="#x-contracted">How →</a></td>
+              </tr>
+              <tr>
+                <td><strong>Statement Parser</strong></td><td>No</td>
+                <td>Unreachable just means the next Parse Statement falls back to Claude: slower and
+                    it costs an API call, but billing is unaffected.</td>
+              </tr>
+              <tr>
+                <td><strong>Billing Watchdog</strong></td><td>No</td>
+                <td>Also says if a cycle is <em>in flight</em>, and warns if the post-cycle emails from
+                    the last Invoice &amp; Send never finished. <a class="jump" href="#x-after-send">→</a></td>
+              </tr>
+              <tr>
+                <td><strong>Drive Receipt Organizing</strong>, <strong>Cardholder Mirror</strong>,
+                    <strong>Claude Error Diagnosis</strong>, <strong>Receipt Enrichment</strong>,
+                    <strong>GL Coding</strong>, <strong>Receipt Archiving</strong></td><td>No</td>
+                <td>Bookkeeping quality and safety nets. None of these can stop an owner being billed
+                    correctly. Worth fixing, never worth delaying a cycle for.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="note">
+          <span class="cl-label">One line worth hunting for</span>
+          <strong>"Pending awaiting enrichment: N"</strong>: receipts the 4am pass hasn't read yet.
+          They have no receipt date or store, so they match less reliably. You can force the pass
+          early with <span class="menu">Maintenance → Enrich Receipts (normally automatic, 4am)</span>.
+        </div>
+      </div>
+
+      <!-- STEP 2 -->
+      <div class="step" id="step-2">
+        <div class="step-head">
+          <span class="step-n">STEP 2</span>
+          <div>
+            <h3>Put the statement PDF in the Drive folder</h3>
+            <p class="who">Drive · nothing to click in the sheet</p>
+          </div>
+        </div>
+
+        <p>
+          Download the month's card statement from the bank and drop it into the statement folder
+          (the one named in Config <span class="cell">STATEMENT_FOLDER_ID</span>). Drop it in the
+          folder itself, not into the <span class="val">Processed</span> subfolder.
+        </p>
+
+        <div class="warn">
+          <span class="cl-label">Exactly one PDF</span>
+          If more than one unprocessed PDF is sitting there, Step 3 refuses rather than guess which
+          one you meant, before spending anything. Move the others out first. Files already in
+          <span class="val">Processed</span> are ignored and can stay.
+        </div>
+
+        <div class="warn">
+          <span class="cl-label">Did last month's statement bill yet?</span>
+          If its Ready rows haven't gone through Invoice &amp; Send, do that first.
+          <a class="jump" href="#rules">Rule 6 →</a>
+        </div>
+
+        <p>
+          The statement lists each charge under a <strong>cardholder heading</strong> printed as
+          <span class="val">LAST,FIRST</span> (for example <span class="val">DOE,JANE A</span>). That
+          heading matters in the next step.
+        </p>
+      </div>
+
+      <!-- STEP 3 -->
+      <div class="step" id="step-3">
+        <div class="step-head">
+          <span class="step-n">STEP 3</span>
+          <div>
+            <h3>Part 1 — Parse Statement</h3>
+            <p class="who">GPM Billing → Part 1 — Parse Statement (1 API call) ·
+               <span class="risk r-free">free on the normal path</span></p>
+          </div>
+        </div>
+
+        <div class="note">
+          <span class="cl-label">The menu says "1 API call". Normally it's free</span>
+          <p>
+            Parse Statement first sends the PDF to the <strong>deterministic parser</strong>: a small
+            service that reads the statement's fixed columns with no AI model, in under a second. It
+            checks its own answer against the statement's printed numbers: the purchases total, the
+            credits total, and a subtotal for every card. Every check must pass before its answer is
+            used.
+          </p>
+          <p>
+            <strong>Claude only reads the statement as a fallback</strong>, when the parser can't be
+            reached or one of its checks fails (usually because the bank changed the layout). That
+            is the one case it costs an API call and takes a minute or two. Either way, everything
+            after it works the same.
+          </p>
+        </div>
+
+        <h4>Then a report appears. Read it. Don't just click OK.</h4>
+        <div class="tbl-wrap wide">
+          <table>
+            <thead>
+              <tr><th>In the report</th><th>What you're checking</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>0. Parser</strong></td>
+                <td>
+                  <span class="val">PARSED BY: the deterministic parser (Cloud Run). No model was
+                  used.</span> is the normal case. <span class="val">*** PARSED BY: CLAUDE (FALLBACK)
+                  ***</span> means the parser couldn't vouch for itself this month; the reason is
+                  printed right there and an error report goes to Matt automatically.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>1. Statement period</strong></td>
+                <td>The open and close dates the period label is built from.</td>
+              </tr>
+              <tr>
+                <td><strong>2. Charge total check</strong></td>
+                <td>
+                  <span class="val">DELTA: $0.00 ✓ exact</span> means every charge was read and they
+                  sum to the printed purchases total. Anything else and the parse already refused
+                  itself. <a class="jump" href="#x-delta">See here →</a>
+                </td>
+              </tr>
+              <tr>
+                <td><strong>3. Cardholders found</strong></td>
+                <td>
+                  The thing most likely to be quietly wrong <strong>on a Claude-fallback parse</strong>.
+                  The cardholder is a heading, not a column, so it has to be carried down across page
+                  breaks. A mistake doesn't error: it puts charges under the wrong person, and Step 6
+                  then emails them about it. You want every statement name to match a cardholder.
+                </td>
+              </tr>
+              <tr>
+                <td><strong>4. First charges</strong></td>
+                <td>Spot-check these against the paper statement, line by line: dates, amounts, vendor text.</td>
+              </tr>
+              <tr>
+                <td><strong>5. Credits / refunds</strong></td>
+                <td>Refunds are read separately from purchases. If the count looks wrong, don't keep the parse.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <p>
+          Click it <strong>once per statement</strong>. To re-match after fixing things, use
+          <a href="#step-5">Re-run Matching</a>; it never re-reads the PDF.
+        </p>
+
+        <div class="stop">
+          <span class="cl-label">The OK / Cancel decision</span>
+          <p>
+            <strong>OK</strong> keeps the parse and immediately runs the first match. The Statements
+            row stays, the Reconciliation tab is filled, the Needs a Look tab is built, and the PDF
+            moves to <span class="val">Processed</span>.
+          </p>
+          <p>
+            <strong>Cancel</strong> undoes all of it: the Statements row is deleted, Reconciliation and
+            Reconciliation Credits are cleared, and the PDF goes back where you found it.
+          </p>
+        </div>
+
+        <div class="note">
+          <span class="cl-label">Why the dialog can feel slow to appear</span>
+          Everything is written to the sheet <em>before</em> you're asked. A script run has a hard
+          six-minute limit and a dialog waiting on a person burns that clock, so the writes go first.
+        </div>
+
+        <p>
+          When you click OK the matching runs and you get a second report, the same one Re-run
+          Matching produces. That's your starting point for Steps 4 and 5.
+        </p>
+      </div>
+
+      <!-- STEP 4 -->
+      <div class="step" id="step-4">
+        <div class="step-head">
+          <span class="step-n">STEP 4</span>
+          <div>
+            <h3>Match with Claude</h3>
+            <p class="who">Matt · Claude Code · <code>/cc-billing-match</code> ·
+              <span class="risk r-free">read-only · changes nothing</span></p>
+          </div>
+        </div>
+
+        <p>
+          Open Claude Code and type <code>/cc-billing-match</code>. Claude reads the sheet and the
+          receipt photos through <strong>Claude Read Access</strong>, a read-only
+          robot account. It can read; it can never write anything to the sheet, Drive or
+          QuickBooks.
+        </p>
+        <p>
+          Claude lists <strong>every charge that isn't a clean match</strong>. For each one you get the
+          statement line, the receipts that could be it (Claude looks at the photos), what Claude
+          thinks happened, and <strong>one action</strong> with the Submissions row number as it is in
+          the sheet right now. For example: "Submissions row 212: correct the Receipt Date in col S to
+          10/03", or "Set Status row 230 to Non-Billable, it's a duplicate of row 229".
+        </p>
+
+        <ol>
+          <li>Do each action yourself, in the sheet.</li>
+          <li>Run <span class="menu">Part 1 — Re-run Matching (free)</span> (<a href="#step-5">Step 5</a>).</li>
+          <li>Tell Claude to refresh. It re-reads the sheet and lists what is still open.</li>
+          <li>Repeat until nothing is left except Missing receipts you want chased.</li>
+        </ol>
+
+        <div class="note">
+          <span class="cl-label">If Claude says "Reauthentication failed"</span>
+          The Google sign-in on Matt's Mac has expired. In Claude Code type <code>! gcloud auth login</code> plus the automation account, sign in
+          with that account, then ask Claude to try again.
+        </div>
+
+        <div class="note">
+          <span class="cl-label">Without Claude</span>
+          Step 5 works on its own. The Needs a Look tab carries the same reason and fix for every open
+          item, so Laura (or anyone) can work the list straight from the sheet.
+        </div>
+      </div>
+
+      <!-- STEP 5 -->
+      <div class="step" id="step-5">
+        <div class="step-head">
+          <span class="step-n">STEP 5</span>
+          <div>
+            <h3>Fix the data, then Part 1 — Re-run Matching</h3>
+            <p class="who">Fix on Submissions · GPM Billing → Part 1 — Re-run Matching (free) ·
+              <span class="risk r-free">free · repeat freely</span></p>
+          </div>
+        </div>
+
+        <p>
+          Every charge on the Reconciliation tab gets one of four statuses, and only one of them is
+          work:
+        </p>
+
+        <div class="tbl-wrap wide">
+          <table>
+            <thead>
+              <tr><th>Status</th><th>Means</th><th>Blocks Invoice &amp; Send?</th><th>Your move</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="val">Matched</span></td>
+                <td>The charge and a receipt (or an exact split of receipts) agree to the cent, same
+                    cardholder, dates in the window. Its receipt(s) go Pending → Ready.</td>
+                <td>No</td>
+                <td>Nothing. It will bill.</td>
+              </tr>
+              <tr>
+                <td><span class="val">Needs a look</span></td>
+                <td>Something doesn't line up. The note (col M) says what and how to fix it.</td>
+                <td><strong>Yes</strong></td>
+                <td>Fix the detail, then Re-run Matching.</td>
+              </tr>
+              <tr>
+                <td><span class="val">Missing receipt</span></td>
+                <td>No receipt on the sheet is this charge. The note may list up to three close
+                    candidates with different amounts.</td>
+                <td>No</td>
+                <td>Usually Step 6 chases it. <a class="jump" href="#x-missing">Detail →</a></td>
+              </tr>
+              <tr>
+                <td><span class="val">No bill</span></td>
+                <td>Accounted for, but nothing bills: GPM pays, already billed, netted against a
+                    refund, credited, or a standing noReceipt exemption.</td>
+                <td>No</td>
+                <td>Nothing.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>Work from the Needs a Look tab</h4>
+        <p>
+          It lists only what is open, blockers first: <span class="cell">Blocks Invoice &amp; Send?</span>
+          (YES / no), cardholder, amount, trans date, Ref #, store, what's wrong, dollars at stake,
+          receipt row, <strong>the fix</strong>, and who to ask. Missing receipts are on it too,
+          marked "doesn't block". It is rebuilt on every run, so there is nothing to type on it.
+        </p>
+
+        <h4>Reason → fix</h4>
+        <div class="tbl-wrap wide">
+          <table>
+            <thead>
+              <tr><th>The note says</th><th>The fix</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>"row N has the same amount but is dated …" (or "no readable date")</td>
+                <td>Check the photo, then correct the Receipt Date in Submissions
+                    <span class="cell">col S</span> on that row. <a class="jump" href="#x-date">→</a></td>
+              </tr>
+              <tr>
+                <td>"statement says "…", receipt says "…""</td>
+                <td>Correct the store in Submissions <span class="cell">col T</span>, or add a Merchant
+                    Map row if it's the same store under another name. <a class="jump" href="#x-store">→</a></td>
+              </tr>
+              <tr>
+                <td>"look-alike receipts" or "equally good receipts"</td>
+                <td>If one is a re-submission, <span class="menu">Set Status for Row(s)...</span> →
+                    <span class="chip c-non-billable">Non-Billable</span> on the duplicate.
+                    <a class="jump" href="#x-lookalike">→</a></td>
+              </tr>
+              <tr>
+                <td>"possible split, not matched automatically (…)"</td>
+                <td>Fix whatever the reason in brackets names: a duplicate, a wrong store, a wrong
+                    date. <a class="jump" href="#x-split">→</a></td>
+              </tr>
+              <tr>
+                <td>"row N is in Error"</td>
+                <td>Fix the row, then <a class="jump" href="#x-error">Fix / Retry Error Rows →</a></td>
+              </tr>
+              <tr>
+                <td>"row N is Prior Period (this system did not bill it)"</td>
+                <td>Its charge is on <em>this</em> statement. <a class="jump" href="#x-prior">→</a></td>
+              </tr>
+              <tr>
+                <td>Missing receipt, "Closest: row N $… ($… under)"</td>
+                <td>Open the photo. Only if it really is this purchase, use
+                    <a class="jump" href="#x-override">Override Amount →</a> Otherwise leave it for
+                    Step 6.</td>
+              </tr>
+              <tr>
+                <td>"Ready with no matching charge"</td>
+                <td>Already set back to Pending for you. <a class="jump" href="#x-orphan">→</a></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="note">
+          <span class="cl-label">The date window</span>
+          A receipt can be dated up to <strong>7 days before</strong> the charge's transaction date,
+          or up to <strong>4 days after</strong> it. The receipt date is col S (read off the photo),
+          or the typed Purchase Date (col E) when col S is blank.
+        </div>
+
+        <h4>Then click Re-run Matching</h4>
+        <p>
+          It costs nothing, calls nothing outside the sheet, and reads the charges already on the
+          Reconciliation tab (never the PDF). One run, in order:
+        </p>
+        <ol>
+          <li>Applies any <span class="cell">Override Amount</span> you typed, writing it into
+              Submissions <span class="cell">col K</span>, so the corrected row matches on this run.</li>
+          <li>Re-matches everything from scratch.</li>
+          <li>Promotes every receipt behind a <span class="val">Matched</span> charge from
+              <span class="chip c-pending">Pending</span> to <span class="chip c-ready">Ready</span>.</li>
+          <li>Sets any Ready purchase row that no Matched charge points at back to
+              <span class="chip c-pending">Pending</span>, and lists it.</li>
+          <li>Rewrites Reconciliation, Needs a Look and Reconciliation Credits, and shows a report.</li>
+        </ol>
+
+        <h4>Read the report's top section first</h4>
+        <p>
+          Under <span class="val">--- Your decisions ---</span> every override shows as
+          <strong>OVERRIDE APPLIED</strong> or <strong>OVERRIDE REJECTED</strong> with the reason. If an
+          Approve tick was found on the Reconciliation tab it says it was ignored. Any rows set back
+          to Pending are listed above that, rows that failed to bill last time first.
+        </p>
+
+        <div class="warn">
+          <span class="cl-label">The Reconciliation tab is wiped on every run</span>
+          Anything you type there is gone after the next run, including a row number you typed in
+          <span class="cell">col H</span>. The only input it reads is
+          <span class="cell">Override Amount</span> (with the row in <span class="cell">col H</span>),
+          and that is spent on the run that reads it, accepted or rejected. Make lasting fixes on
+          Submissions.
+        </div>
+
+        <h4>Below the charges: unmatched receipts</h4>
+        <p>
+          Past the last charge there's a grey separator,
+          <span class="val">--- UNMATCHED RECEIPTS (no statement charge) ---</span>. These are Pending
+          receipts nothing on this statement pairs with. Each carries a reason:
+        </p>
+        <ul>
+          <li><strong>"…before this statement's first transaction"</strong>: its charge is on the
+              <em>previous</em> statement. <a class="jump" href="#x-prior">Handle →</a></li>
+          <li><strong>"…after this statement's last transaction"</strong>: its charge lands on the
+              <em>next</em> statement. <strong>Leave it alone.</strong> It stays Pending.</li>
+          <li><strong>"Needs a look with … above"</strong>: a flagged charge is waiting on a decision
+              about this receipt.</li>
+          <li><strong>"no charge on this statement matches this amount"</strong>: the amount typed may
+              be wrong, or the charge hasn't hit the card yet.</li>
+        </ul>
+
+        <h4>Credits and refunds live on their own tab</h4>
+        <p>
+          If the statement had refunds, <strong>Reconciliation Credits</strong> fills in too. That tab
+          <strong>keeps its Approve tick</strong>: every credit needs one, even a clean one.
+          <a class="jump" href="#x-credits">Detail →</a>
+        </p>
+
+        <div class="ok-box">
+          <span class="cl-label">You're ready for Step 6 when</span>
+          The Needs a Look tab has no row marked <strong>YES</strong>, every credit you agree with is
+          ticked, and what's left is Missing receipts you actually want someone chased about.
+        </div>
+      </div>
+
+      <!-- STEP 6 -->
+      <div class="step" id="step-6">
+        <div class="step-head">
+          <span class="step-n">STEP 6</span>
+          <div>
+            <h3>Send Chase Emails</h3>
+            <p class="who">GPM Billing → Send Chase Emails ·
+              <span class="risk r-irr">emails real people · no undo</span></p>
+          </div>
+        </div>
+
+        <div class="stop">
+          <span class="cl-label">Highest blast radius in the project</span>
+          One click emails every cardholder who has a <span class="val">Missing receipt</span> charge.
+          It rests on the cardholder headings having been read correctly in Step 3. If one was carried
+          wrong, this emails one person about someone else's charges, to their real inbox, with no
+          undo. <strong>Finish Steps 4 and 5 before you touch this.</strong>
+        </div>
+
+        <h4>A confirmation dialog appears first</h4>
+        <p>It shows you, before anything sends:</p>
+        <ul>
+          <li>Every recipient name and the address it's going to</li>
+          <li>How many charges and what dollar total each person is being chased for</li>
+          <li>Anyone marked <span class="val">(NO EMAIL — will be skipped)</span></li>
+          <li>Whether <span class="cell">TEST_EMAIL_OVERRIDE</span> is diverting everything</li>
+        </ul>
+        <p>
+          <strong>Read the names against the statement</strong> before clicking OK. Cancel sends nothing.
+        </p>
+
+        <div class="note">
+          <span class="cl-label">What actually goes out</span>
+          Each cardholder gets their own email, <span class="val">Receipt needed — &lt;period&gt;</span>,
+          listing <strong>only their own</strong> charges. If they reply ("that one isn't mine"), the
+          reply goes to Matt. Laura and Jason get one combined digest,
+          <span class="val">Missing receipts — &lt;period&gt;</span>, grouped by person. A cardholder with
+          no email on the Cardholders tab is skipped and never defaulted to Laura.
+        </div>
+
+        <p>
+          You don't wait for replies. A receipt that comes in later and is dated inside this
+          statement's window matches on the next Re-run Matching. If this statement has already
+          billed by then, it lands as <span class="chip c-prior">Prior Period</span>.
+        </p>
+        <p>
+          For a catch-up statement that closed weeks ago, you can skip this step. Chasing people for
+          months-old purchases is low-yield.
+        </p>
+      </div>
+
+      <!-- STEP 7 -->
+      <div class="step" id="step-7">
+        <div class="step-head">
+          <span class="step-n">STEP 7</span>
+          <div>
+            <h3>Part 2 — Invoice &amp; Send</h3>
+            <p class="who">GPM Billing → Part 2 — Invoice &amp; Send ·
+              <span class="risk r-irr">creates real invoices · no undo</span></p>
+          </div>
+        </div>
+
+        <div class="stop">
+          <span class="cl-label">This is the irreversible one</span>
+          It creates real QuickBooks invoices and emails them to real property owners. There is no
+          undo and no draft state. Everything before this point was reversible; nothing after it is.
+        </div>
+
+        <h4>The pre-flight popup comes first</h4>
+        <p>Before anything is created you get one of two popups:</p>
+        <ul>
+          <li><strong>"Invoice &amp; Send — blocked"</strong>: lists every blocking item (up to 30,
+              the rest are on the Needs a Look tab). Click OK, go back to Step 5. Nothing happened.</li>
+          <li><strong>"Invoice &amp; Send — send these invoices?"</strong>: how many owners, the total,
+              any credit memos, one line per owner with their amount and receipt count, any row that
+              will <strong>NOT</strong> bill (address or QB Customer ID missing in PropertyMap), and
+              how many Missing receipts are still open. If <strong>TEST MODE IS ARMED</strong> it says
+              so on top. <strong>YES</strong> starts billing; <strong>NO</strong> cancels.</li>
+        </ul>
+        <p>Check the per-owner totals look like a normal month before you click YES.</p>
+
+        <h4>Other things that refuse before anything is created</h4>
+        <ol>
+          <li><strong>QuickBooks isn't configured</strong>: a missing credential. Matt's job.</li>
+          <li><strong>Test-mode guard</strong>: test mode on without its override address or test
+              rows refuses. An override address left set with test mode <em>off</em> asks you to
+              confirm; click Cancel and clear it.</li>
+          <li><strong>No reconciled statement</strong>: the Reconciliation tab must hold charges for
+              the newest Statements row.</li>
+          <li><strong>The statement was already billed and cleaned up</strong>: its settled rows have
+              left Submissions, so billing against it again is refused.
+              <a class="jump" href="#x-cleaned">→</a></li>
+          <li><strong>Nothing is Ready</strong>: go back to Step 5.</li>
+        </ol>
+
+        <h4>What it bills</h4>
+        <p>
+          Every Submissions row that is <span class="chip c-ready">Ready</span> at the moment you
+          click YES, nothing else. That set is frozen when the cycle starts, so a receipt matched
+          while it runs waits for the next cycle. Each row bills to the <em>current</em> owner of its
+          property on PropertyMap.
+        </p>
+
+        <h4>Then it runs for 20–40 minutes, mostly without you</h4>
+        <p>
+          A single script run is capped at six minutes, so it does <strong>one owner per run</strong>
+          and schedules the next about a minute later, until it's done.
+        </p>
+        <div class="warn">
+          <span class="cl-label">Do not click it again while it's running</span>
+          <p>
+            You'll see a toast, <em>"Billing started — N owners…"</em>, then progress toasts. The menu
+            item itself returns quietly; that is normal.
+          </p>
+          <p>
+            <strong>You can close the sheet.</strong> It keeps running on Google's servers and emails
+            you when it finishes.
+          </p>
+        </div>
+
+        <h4>What each owner gets</h4>
+        <ul>
+          <li><strong>One invoice per owner</strong>, not per property. Each line shows the property
+              address (and unit), then the itemized description. Every receipt photo is attached.</li>
+          <li><strong>Normal route:</strong> QuickBooks emails the invoice to the owner's AppFolio
+              address (PropertyMap <span class="cell">col D</span>), copying Alaina, and Laura when
+              <span class="cell">CC Laura</span> is ticked on any of their properties. Right after it
+              sends, the invoice's reminder address is switched to Alaina only, so QuickBooks'
+              overdue reminders go to her.</li>
+          <li><strong>Owner route</strong> ("Send to Owner" ticked on any of the owner's properties):
+              the invoice is <em>not</em> sent by QuickBooks. Its billing email is Laura's, so overdue
+              reminders go to Laura. After the cycle the owner gets a branded "Green Property
+              Management" email, copying Laura: invoice PDF, one line per receipt, a View and pay
+              button when QuickBooks provides one, and every receipt photo.
+              <a class="jump" href="#x-after-send">If it doesn't arrive →</a></li>
+        </ul>
+        <p>
+          A refund (negative amount) becomes a <strong>Credit Memo</strong> instead of an invoice line.
+          <a class="jump" href="#x-credits">Detail →</a>
+        </p>
+
+        <h4>As each owner finishes</h4>
+        <p>
+          Their rows go <span class="chip c-sent">Sent</span> with the invoice number in
+          <span class="cell">col P</span> and the statement period in <span class="cell">col U</span>,
+          or <span class="chip c-error">Error</span>, red, with the reason in
+          <span class="cell">col R</span>. An Error row is a dollar that's stuck, not lost.
+          <a class="jump" href="#x-error">Recovering it →</a>
+        </p>
+      </div>
+
+      <!-- STEP 8 -->
+      <div class="step" id="step-8">
+        <div class="step-head">
+          <span class="step-n">STEP 8</span>
+          <div>
+            <h3>Confirm the cycle finished, then close it out</h3>
+            <p class="who">Mostly reading email · <span class="risk r-free">nothing to click if all went well</span></p>
+          </div>
+        </div>
+
+        <h4>What runs after the last invoice, on its own</h4>
+        <ol>
+          <li>The summary emails go out and Config <span class="cell">STATEMENT_END_DATE</span>
+              moves forward to this statement's end date.</li>
+          <li>Owner-route emails go out, then Alaina's and Laura's receipt packets. Both pick up where
+              they left off if they run out of time, and never re-send what already went.</li>
+          <li>Receipt photos are filed into Drive folders by statement period and property.</li>
+          <li>Once the packet and the filing are both done, the <strong>clean-up</strong> moves
+              settled rows off Submissions into <strong>Billed Archive</strong> and emails Matt a
+              summary. <a class="jump" href="#x-cleanup">What leaves →</a></li>
+        </ol>
+
+        <h4>The emails that should arrive</h4>
+        <div class="tbl-wrap wide">
+          <table>
+            <thead>
+              <tr><th>Subject</th><th>To</th><th>Means</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><span class="val">GPM CC Billing — cycle finished (&lt;period&gt;)</span></td>
+                <td>Matt, Laura</td>
+                <td><strong>The one to look for.</strong> Owners invoiced, owners errored, total
+                    billed. If it never arrives, see <a class="jump" href="#x-stalled">stalled →</a></td>
+              </tr>
+              <tr>
+                <td><span class="val">GPM CC Billing — &lt;period&gt;</span></td>
+                <td>Alaina</td>
+                <td>Per-owner breakdown: amount, receipt count, invoice number, who it went to.
+                    Owner-route owners are marked OWNER ROUTE. Credit Memos are listed with their owner.</td>
+              </tr>
+              <tr>
+                <td><span class="val">GPM CC Billing — &lt;period&gt; (your properties)</span></td>
+                <td>Laura</td>
+                <td>Same, only owners with <span class="cell">CC Laura</span> ticked. Silent when
+                    there are none.</td>
+              </tr>
+              <tr>
+                <td><span class="val">Invoice #… from Green Property Management — &lt;period&gt;</span></td>
+                <td>Owner-route owners, cc Laura</td>
+                <td>One per owner (more parts if the photos are large). Laura's copy is your proof it went.</td>
+              </tr>
+              <tr>
+                <td><span class="val">CC Receipts — &lt;period&gt;</span></td>
+                <td>Alaina (+ Laura, "(your properties)")</td>
+                <td>The receipt images, tagged with GL code and property, in zipped parts when large.
+                    Owner-route owners are left out.</td>
+              </tr>
+              <tr>
+                <td><span class="val">GPM CC Billing — clear settled rows: …</span></td>
+                <td>Matt</td>
+                <td>What the clean-up moved, skipped (with reason) and left for you, with a CSV.</td>
+              </tr>
+              <tr>
+                <td>Any other <span class="val">GPM CC Billing — …</span> alert</td>
+                <td>Matt</td>
+                <td>Something operational failed. Each alert says what to run to fix it.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h4>Then check the sheet</h4>
+        <ul>
+          <li>Run <span class="menu">Health Check</span> again. <span class="chip c-error">Error</span>
+              count should be zero. If not → <a class="jump" href="#x-error">Fix / Retry →</a></li>
+          <li>No rows should still be <span class="chip c-ready">Ready</span>. Any that are didn't bill.</li>
+          <li>Read the clean-up email's "left for you" list. Those rows need a person.</li>
+        </ul>
+
+        <div class="note">
+          <span class="cl-label">One thing that quietly advances</span>
+          Once <span class="cell">STATEMENT_END_DATE</span> moves forward, a newly submitted receipt
+          dated on or before it lands as <span class="chip c-prior">Prior Period</span> instead of
+          sitting Pending with nobody aware, and Laura gets the digest. It only ever moves forward.
+          Never blank it.
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== EXCEPTIONS ==================== -->
+    <section id="exceptions">
+      <div class="sec-head">
+        <p class="eyebrow">Situations &amp; exceptions</p>
+        <h2>When it isn't the ordinary case</h2>
+      </div>
+
+      <p>
+        Each of these is linked from the step where you'd hit it. They're written to be read on
+        their own, in whatever order you land in them.
+      </p>
+
+      <div class="exc" id="x-parse-refused">
+        <h3>Parse Statement refused</h3>
+        <p class="symptom">"Parse Statement REFUSED — …" or "*** REFUSED — …"</p>
+        <p>Five refusals. Nothing is written and the PDF stays where it is:</p>
+        <ul>
+          <li><strong>More than one PDF in the folder</strong>: move all but the current statement out.</li>
+          <li><strong>This exact PDF is already recorded</strong>: you've already parsed it. Use
+              <span class="menu">Re-run Matching</span> instead.</li>
+          <li><strong>The newest Statements row already covers this period</strong>: a re-download of
+              the same statement is a different file, so this catches what the check above can't. If
+              it really is a new statement, correct or delete the offending Statements row.</li>
+          <li><strong>Open/close dates didn't read as a valid period</strong>: run it again; if it
+              repeats, tell Matt.</li>
+          <li><strong>Charges don't add up to the printed total</strong>: see below.</li>
+        </ul>
+      </div>
+
+      <div class="exc" id="x-delta">
+        <h3>The delta isn't $0.00</h3>
+        <p class="symptom">"✗ HARD FAIL — charges were dropped or misread"</p>
+        <p>
+          The parsed charges don't sum to the purchases total printed on the statement. This is a
+          hard refusal, not a judgement call: lines were dropped or misread, and everything
+          downstream depends on the list being complete.
+        </p>
+        <p>
+          <strong>Run Parse Statement again.</strong> If it fails twice, send Matt the report text.
+          Don't try to fill the tab by hand.
+        </p>
+      </div>
+
+      <div class="exc" id="x-override">
+        <h3>The amount is off: Override Amount</h3>
+        <p class="symptom">Missing receipt with "Closest: row N $… under/over", or a receipt you know was typed wrong</p>
+        <p>
+          The receipt is the right purchase but its amount on Submissions doesn't equal the charge: a
+          typo, or a tip added after the receipt printed. <strong>Open the photo first</strong> (the
+          Receipt link, Reconciliation <span class="cell">col K</span>).
+        </p>
+        <ol>
+          <li>On the charge's row on <strong>Reconciliation</strong>, type the Submissions row number
+              in <span class="cell">col H</span> (Receipt Row).</li>
+          <li>Type the <strong>exact card charge</strong> in <span class="cell">col N</span>
+              (Override Amount).</li>
+          <li><span class="menu">Re-run Matching</span>. The figure is written into Submissions
+              <span class="cell">col K</span> and the charge matches on that run. The owner pays what
+              the card was charged, tip included.</li>
+        </ol>
+        <h4>It is rejected, with the reason in the report, unless all of these hold</h4>
+        <ol>
+          <li>It's a positive number, and it equals the card charge to the cent.</li>
+          <li><span class="cell">col H</span> names <strong>exactly one</strong> row, and that row is on Submissions.</li>
+          <li>That row is <span class="chip c-pending">Pending</span>.</li>
+          <li>It's dated on or before this statement's last transaction.</li>
+          <li>It was submitted by <strong>this charge's cardholder</strong> (stops a one-digit typo
+              rewriting someone else's receipt).</li>
+          <li>It isn't already the exact match for a different charge.</li>
+        </ol>
+        <p>
+          Accepted or rejected, the override is spent on that run and never applied twice. If yours
+          was rejected, fix the cause and type it again. You can also simply correct Submissions
+          <span class="cell">col K</span> by hand; it's a human-entered figure.
+        </p>
+        <div class="warn">
+          <span class="cl-label">Receipt bigger than the charge</span>
+          Almost always a decimal typo ($123.40 typed for $12.34). An owner is never billed more than
+          the card was charged: correct the amount to the charge.
+        </div>
+      </div>
+
+      <div class="exc" id="x-date">
+        <h3>Same amount, date outside the window</h3>
+        <p class="symptom">"row N has the same amount but is dated …, charge … (window: 7 days before to 4 after)"</p>
+        <p>
+          The cardholder and the cents agree, but the receipt date is more than 7 days before or 4
+          days after the charge. Usually the photo was misread or the wrong date was typed. Open the
+          photo, then correct the Receipt Date in Submissions <span class="cell">col S</span> on that
+          row and <span class="menu">Re-run Matching</span>.
+        </p>
+        <p>
+          If the note adds "date is the typed purchase date (col S is blank)", the photo hasn't been
+          read yet or had no legible date; fill <span class="cell">col S</span> from the photo.
+        </p>
+      </div>
+
+      <div class="exc" id="x-store">
+        <h3>Store names disagree</h3>
+        <p class="symptom">"statement says "…", receipt says "…""</p>
+        <p>
+          Amount, cardholder and date all agree, but the store on the statement and the store read
+          off the receipt (Submissions <span class="cell">col T</span>) don't. Store numbers, city and
+          state, LLC/INC, card-processor prefixes like <span class="val">SQ *</span>, and close
+          spellings are already ignored, so a mismatch that survives all that is worth a look. It
+          blocks until fixed.
+        </p>
+        <ul>
+          <li><strong>The receipt's store was misread</strong>: correct Submissions
+              <span class="cell">col T</span> on that row.</li>
+          <li><strong>Same store, different name</strong> (a franchise that prints its own name on the
+              receipt, say): add a row to the <strong>Merchant Map</strong> so it never asks again.</li>
+          <li><strong>Different stores</strong>: it isn't this receipt. Leave it flagged and find the
+              right one.</li>
+        </ul>
+        <h4>Adding a Merchant Map row (by hand, it doesn't learn on its own)</h4>
+        <div class="spec">
+          <div class="spec-row"><span class="spec-key">col A</span>
+            <span><strong>Statement Vendor</strong>: the vendor text exactly as the statement prints it
+              (Reconciliation <span class="cell">col E</span>).</span></div>
+          <div class="spec-row"><span class="spec-key">col B</span>
+            <span><strong>Receipt Merchant</strong>: the store as it reads in Submissions
+              <span class="cell">col T</span>.</span></div>
+          <div class="spec-row"><span class="spec-key">col C</span>
+            <span><strong>Times Seen</strong>: <span class="val">1</span>.</span></div>
+          <div class="spec-row"><span class="spec-key">col D</span>
+            <span><strong>Last Confirmed</strong>: today's date.</span></div>
+        </div>
+        <p>Then <span class="menu">Re-run Matching</span>.</p>
+      </div>
+
+      <div class="exc" id="x-lookalike">
+        <h3>Look-alike or equally good receipts</h3>
+        <p class="symptom">"look-alike receipts: row 12 [Pending], row 15 [Pending] — if one is a duplicate…"</p>
+        <p>
+          Two or more receipts fit one charge equally well: same person, same cents, and for
+          look-alikes the same day and store too. The system won't guess which one bills.
+        </p>
+        <ul>
+          <li><strong>The same receipt was submitted twice</strong> (the common case): open both photos,
+              then <span class="menu">Set Status for Row(s)...</span> →
+              <span class="chip c-non-billable">Non-Billable</span> on the duplicate. Re-run.</li>
+          <li><strong>Two genuinely identical purchases</strong> (memberships bill this way): if both
+              charges are on the statement they each match on their own and you never see this. If
+              you see it, the second charge is missing; leave the second receipt Pending.</li>
+        </ul>
+        <p>
+          A receipt marked <span class="val">Possible duplicate — verify</span> in
+          <span class="cell">col R</span> at submission is just a heads-up; this is where it actually
+          gets decided, against what the bank charged.
+        </p>
+      </div>
+
+      <div class="exc" id="x-split">
+        <h3>A split: one purchase, several receipts (or the other way round)</h3>
+        <p class="symptom">Matched with "split: rows 209 + 210 = …", or Needs a look with "possible split, not matched automatically"</p>
+        <p>
+          One purchase for several properties is submitted as one form per property, so several
+          receipt rows add up to one charge. One online order can also be charged in pieces. A split
+          matches on its own <strong>only</strong> when the rows add up to the cent, it's the same
+          person, every date is in the window, the store names don't disagree, there are no
+          look-alikes, and it's the only combination that works. Each row then bills to its own
+          property's owner.
+        </p>
+        <p>
+          Otherwise it's Needs a look, and the reason in brackets says which rule failed. Fix that
+          detail (Non-Billable on a duplicate, correct <span class="cell">col T</span> or
+          <span class="cell">col S</span>), then Re-run.
+        </p>
+      </div>
+
+      <div class="exc" id="x-missing">
+        <h3>Missing receipt, and suppressing the ones that don't need chasing</h3>
+        <p class="symptom">Dozens of charges reading "Missing receipt"</p>
+        <p>
+          Most of what's on the card is not billable to any owner: fuel, car washes, subscriptions,
+          restaurants, parking. Left alone, each one reads <span class="val">Missing receipt</span>
+          and Step 6 chases someone for it. Missing receipt never blocks Invoice &amp; Send.
+        </p>
+        <p>
+          If the note lists "Closest: row N…", there's a receipt from that person with a different
+          amount. Only if the photo shows it <em>is</em> this purchase, use
+          <a class="jump" href="#x-override">Override Amount →</a>
+        </p>
+        <h4>The fix for noise: a noReceipt rule</h4>
+        <p>Add a row to the <strong>noReceipt</strong> tab:</p>
+        <div class="spec">
+          <div class="spec-row"><span class="spec-key">col A</span>
+            <span>Cardholder: the employee name or the printed statement name; both work.</span></div>
+          <div class="spec-row"><span class="spec-key">col B</span>
+            <span>Vendor: matched by <em>containment</em> against the statement's vendor text.</span></div>
+          <div class="spec-row"><span class="spec-key">col C</span>
+            <span>Amount: optional. Blank covers any amount; a figure covers only that exact one.</span></div>
+        </div>
+        <div class="warn">
+          <span class="cl-label">Keep vendor strings specific</span>
+          Because it matches by containment, a vague string covers far more than you intend. Use the
+          full store name, not a fragment like <span class="val">WASH</span>. Anything under three
+          characters is flagged in the report. The report also warns when one rule covered two or more
+          different merchants on a statement, so you can check none should have been chased.
+        </div>
+        <p>
+          These rules are permanent: blank Amount means "this person, this vendor, any amount,
+          forever". You never clear the list after a statement. Add a row when a new recurring vendor
+          shows up as noise; remove one only when that person starts submitting billable receipts for
+          that vendor.
+        </p>
+        <p>
+          A rule only applies to charges nothing matched, so it can never hide a charge a receipt
+          paired with. The one narrow risk: a receipt that <em>fails</em> to match (wrong amount
+          typed) makes its charge read <span class="val">No bill</span> instead of Missing receipt.
+          The receipt still shows in the unmatched block lower on the tab, so scan that block.
+        </p>
+        <p>
+          Also check: a cardholder whose <span class="cell">Statement Name</span> (Cardholders
+          <span class="cell">col C</span>) is blank has <em>every</em> charge read Missing receipt. The
+          report names them under "Cardholders with no Statement Name".
+        </p>
+      </div>
+
+      <div class="exc" id="x-unmatched">
+        <h3>A receipt with no charge on this statement</h3>
+        <p class="symptom">A row in the unmatched block below the separator</p>
+        <ul>
+          <li><strong>Dated after this statement's last transaction</strong>: its charge posts on the
+              next statement. <strong>Do nothing.</strong> It stays Pending.</li>
+          <li><strong>Dated before this statement's first transaction</strong>: its charge was on the
+              previous statement. If that one already billed, treat it as a straggler.
+              <a class="jump" href="#x-prior">→</a></li>
+          <li><strong>"no charge on this statement matches this amount"</strong>: either the amount
+              typed is wrong, or the purchase hasn't hit the card yet. Check the photo against
+              Submissions <span class="cell">col K</span>.</li>
+        </ul>
+        <p>
+          Pending receipts dated far outside the statement don't appear on the tab at all. Health
+          Check lists the old ones by row number with a total.
+        </p>
+      </div>
+
+      <div class="exc" id="x-no-charge">
+        <h3>A receipt you must bill with no statement charge at all</h3>
+        <p class="symptom">Rare, and always a deliberate decision</p>
+        <p>
+          The system never bills without a matching charge, and typing
+          <span class="val">Ready</span> by hand no longer gets round that: the next Re-run sets it
+          back to Pending, and Invoice &amp; Send is blocked while it sits there.
+        </p>
+        <ol>
+          <li>Bill it by hand in QuickBooks.</li>
+          <li><span class="menu">Set Status for Row(s)...</span> → <span class="val">Prior Period</span>.</li>
+          <li>Optional: <span class="menu">Archive Row(s) Now...</span> with a reason such as
+              "billed by hand on invoice &lt;number&gt;" to move it off Submissions.</li>
+        </ol>
+      </div>
+
+      <div class="exc" id="x-orphan">
+        <h3>A Ready row with no matching charge</h3>
+        <p class="symptom">Report: "SET BACK TO PENDING: N Ready receipt(s) with no matching charge"</p>
+        <p>
+          Every Re-run checks that each Ready purchase row is backed by a Matched charge on the
+          Reconciliation tab. One that isn't (typed Ready by hand, restored by Fix / Retry, or its
+          pairing changed) is set back to <span class="chip c-pending">Pending</span>, noted in
+          <span class="cell">col R</span>, and listed in the report and on Needs a Look. It bills
+          once it matches a charge.
+        </p>
+        <p>
+          Rows that <strong>failed to bill last time</strong> are listed first, in their own section.
+          If their charge was on an earlier statement, they'll never match this one:
+          <a class="jump" href="#x-no-charge">bill by hand →</a>
+        </p>
+        <p>
+          If Invoice &amp; Send is running, nothing is changed; Re-run again after it finishes.
+          Refund rows are never touched by this check; the Credits tab backs those.
+        </p>
+      </div>
+
+      <div class="exc" id="x-prior">
+        <h3>Prior Period and stragglers</h3>
+        <p class="symptom">Health Check: "N Pending/Ready row(s) dated before …", or the Prior Period digest email</p>
+        <p>
+          A receipt dated inside a statement that has already closed and billed can never match
+          automatically. Left alone it would sit Pending forever.
+        </p>
+        <h4>Going forward, this is automatic</h4>
+        <p>
+          A new receipt dated on or before Config <span class="cell">STATEMENT_END_DATE</span> lands as
+          <span class="chip c-prior">Prior Period</span> at submission, and Laura gets one batched
+          digest about ten minutes later.
+        </p>
+        <h4>What you do with one</h4>
+        <ol>
+          <li>Bill it by hand in QuickBooks, if it should be billed.</li>
+          <li>For a row that is still Pending: <span class="menu">Set Status for Row(s)...</span> →
+              enter the rows (<span class="val">14</span>, <span class="val">14-19</span> or
+              <span class="val">14,15,20-25</span>) → type <span class="val">Prior Period</span>.
+              Confirm the preview.</li>
+          <li>When you're done with it: <span class="menu">Archive Row(s) Now...</span> with the
+              reason. Prior Period rows are never moved off Submissions automatically.</li>
+        </ol>
+        <h4>"row N is Prior Period" on a charge on this statement</h4>
+        <p>
+          A Prior Period receipt exactly matches a charge on the statement you're working, so it
+          wasn't really late. If nobody billed it by hand, <span class="menu">Set Status for Row(s)...</span>
+          → <span class="val">Pending</span> and Re-run; it matches and bills normally. If it
+          <em>was</em> billed by hand, ask Matt before Invoice &amp; Send: this flag blocks.
+        </p>
+        <div class="warn">
+          <span class="cl-label">Prior Period, not Non-Billable</span>
+          <span class="chip c-non-billable">Non-Billable</span> means "GPM pays this". Prior Period
+          means "this belongs to a closed statement; the system did not bill it". Use the one that's
+          true.
+        </div>
+      </div>
+
+      <div class="exc" id="x-credits">
+        <h3>Refunds and credits</h3>
+        <p class="symptom">The Reconciliation Credits tab fills in</p>
+        <p>
+          A refund is submitted through the same form with a <strong>negative amount</strong>.
+          Statement credits are read separately from purchases and matched on their own tab, by
+          cardholder, cents and date. A refund's credit can post a statement or two after the
+          purchase, so there is no earliest-date limit.
+        </p>
+        <div class="note">
+          <span class="cl-label">Every credit needs a tick, even a clean one</span>
+          A purchase checks itself against its itemized receipt; a credit has nothing to check
+          against, so your tick in <span class="cell">col J</span> (Approve) is the safety rail.
+          Nothing on this tab is processed without it. Tick, then Re-run Matching.
+        </div>
+        <h4>The two proposals</h4>
+        <ul>
+          <li>
+            <strong>"Refund — would net, no bill"</strong>: exactly one unbilled purchase for the same
+            owner matches the credit to the cent. Approving marks <em>both</em> rows
+            <span class="chip c-netted">Netted — No Bill</span>. Neither bills; nothing is created in
+            QuickBooks.
+          </li>
+          <li>
+            <strong>"Refund — would credit"</strong>: no single clean offset. Approving sets the refund
+            row <span class="chip c-ready">Ready</span>, and Step 7 creates a <strong>Credit Memo</strong>
+            for that owner; the row then reads <span class="chip c-credited">Credited</span>.
+          </li>
+        </ul>
+        <div class="note">
+          <span class="cl-label">Normal route: Credit Memos show as unsent in QuickBooks. That's correct</span>
+          A Credit Memo is never emailed by QuickBooks. It sits open and nets against that owner's
+          next invoice, provided <em>Automatically apply credits</em> is on in QuickBooks Advanced
+          settings.
+        </div>
+        <div class="note">
+          <span class="cl-label">Owner route: the owner sees the credit</span>
+          An owner-route owner with a refund this cycle gets a Credits section in their email (date,
+          property, store, amount per refund), the Credit Memo PDF, and invoice / credits / net
+          totals. An owner with <em>only</em> refunds gets a credit-only email: the Credit Memo PDF
+          and receipts, no pay button.
+        </div>
+        <div class="note">
+          <span class="cl-label">A refund waits on Submissions until its credit posts</span>
+          The clean-up never moves a Pending refund off Submissions, however old. It's listed under
+          "left for you" as "refund waiting for its credit". Archive Row(s) Now will move one if you
+          ask, with a warning.
+        </div>
+      </div>
+
+      <div class="exc" id="x-error">
+        <h3>Error rows: recovering a stuck dollar</h3>
+        <p class="symptom">Red rows; Health Check warns with a count and the oldest date</p>
+        <p>
+          <strong>Nothing retries on its own.</strong> Read <span class="cell">col R</span>, fix what
+          was actually wrong (a PropertyMap gap, a bad amount, a QuickBooks issue), then run
+          <span class="menu">Fix / Retry Error Rows</span>. It sorts every Error row by what's on it:
+        </p>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>Row looks like</th><th>What it does</th></tr></thead>
+            <tbody>
+              <tr>
+                <td>No owner, no QB ID, no invoice #</td>
+                <td>Never made it through intake. Re-runs the intake checks and lands on Pending,
+                    Non-Billable, Prior Period or still Error.</td>
+              </tr>
+              <tr>
+                <td>Owner and QB ID filled, no invoice #</td>
+                <td>If the error came from Invoice &amp; Send (a <span class="val">Billing:</span>
+                    note), goes back to <span class="chip c-ready">Ready</span>. Otherwise back to
+                    <span class="chip c-pending">Pending</span>, and it must match a charge again.</td>
+              </tr>
+              <tr>
+                <td>Invoice # is filled</td>
+                <td>The QuickBooks document already exists; only attaching or sending failed. Retries
+                    only those, against the existing document. Owner-route invoices are never sent
+                    through QuickBooks here either.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <p>
+          Then <span class="menu">Re-run Matching</span>. A row set back to Ready only stays Ready if
+          its charge is on the current Reconciliation tab. <a class="jump" href="#x-orphan">Why →</a>
+        </p>
+        <div class="stop">
+          <span class="cl-label">Never hand-flip a row that has an invoice number back to Pending</span>
+          A fresh cycle has no memory of the earlier document. It would create a second invoice and
+          bill the owner <strong>twice</strong>. That's why <span class="menu">Set Status for Row(s)...</span>
+          refuses any row with an invoice number. Use Fix / Retry, which repairs the existing document.
+        </div>
+      </div>
+
+      <div class="exc" id="x-stalled">
+        <h3>The cycle stopped and never emailed you</h3>
+        <p class="symptom">Alert to Matt: "cycle STALLED", or no "cycle finished" email</p>
+        <p>
+          The cycle moves on by scheduling its own next run, so a run that dies outright leaves it
+          stopped with its progress saved. The watchdog notices within about fifteen minutes and
+          emails Matt. It never restarts anything itself.
+        </p>
+        <h4>To resume</h4>
+        <p>
+          Click <span class="menu">Part 2 — Invoice &amp; Send</span> again (no popup while a cycle is
+          in flight), or run <span class="val">runBillingCycle</span> in <span class="val">billingCycle.gs</span>
+          from the Apps Script editor. Owners already done are skipped, and an owner whose invoice
+          already exists is <strong>resumed, never recreated</strong>.
+        </p>
+        <p>
+          Health Check shows an in-flight cycle with the period, owners remaining and minutes since it
+          last moved.
+        </p>
+      </div>
+
+      <div class="exc" id="x-after-send">
+        <h3>An owner email or the receipt packet didn't go out</h3>
+        <p class="symptom">Alert: "owner email: N not sent", "receipt packet failed / did not finish", or Health Check "the post-cycle packet … did not finish"</p>
+        <p>
+          The invoices are fine; they're already in QuickBooks. Only the emails that follow them
+          stopped. Fix the cause the alert names (often a receipt photo too big to attach and too big
+          to shrink: replace that file in Drive with a smaller image), then run
+          <span class="val">finishBillingCycle</span> in <span class="val">billingCycle.gs</span>
+          from the Apps Script editor. Anything already sent is skipped; only the missing emails go.
+        </p>
+        <p>
+          The owner emails go before the packet, so a stuck owner email can hold the packet up too.
+          The clean-up waits until both are done.
+        </p>
+      </div>
+
+      <div class="exc" id="x-cleanup">
+        <h3>What the clean-up moves to Billed Archive</h3>
+        <p class="symptom">Email to Matt: "clear settled rows: N moved, N skipped, N left for you"</p>
+        <p>
+          Rows are <strong>moved</strong>, never deleted: copied to Billed Archive (same columns plus
+          Archived At and Archive Reason), then removed from Submissions. The cutoff is the 1st of the
+          month the billed statement ends in.
+        </p>
+        <ul>
+          <li><strong>Sent, Credited, Netted — No Bill</strong>, any date, once the invoice (or credit
+              memo, or netting note) and statement period are on the row and every photo is filed in
+              its period/property folder.</li>
+          <li><strong>Non-Billable</strong> dated before the cutoff, once its photo is in GPM Pays/&lt;year&gt;.</li>
+          <li><strong>Pending</strong> dated before the cutoff: these never matched a charge and never
+              billed. Photos go to Unbilled/&lt;year&gt;, and each is listed by person, amount and date
+              in the email. Read that list.</li>
+          <li><strong>Never moved automatically:</strong> Error, Prior Period, Ready, Pending refunds,
+              and any row with no photo. They're "left for you".</li>
+        </ul>
+        <p>
+          Removing rows renumbers the rows below. Row references on Reconciliation, Reconciliation
+          Credits and Needs a Look are renumbered to match, and a Set Status / Fill / Archive dialog
+          opened before the move refuses instead of writing to the wrong row. Nothing moves while
+          Invoice &amp; Send or its emails are still running, or while test mode is on.
+        </p>
+        <p>
+          To run it by hand: <span class="menu">Clear Settled Rows (to Billed Archive)</span>. It stops
+          after about four minutes; click again to continue. To preview without moving anything,
+          run <span class="val">dryRunClearSettled</span> in <span class="val">clearSettled.gs</span>.
+        </p>
+      </div>
+
+      <div class="exc" id="x-cleaned">
+        <h3>A straggler for a statement that's already cleaned up</h3>
+        <p class="symptom">"Matching refused for … this statement was billed and its settled rows were moved to Billed Archive"</p>
+        <p>
+          Once the clean-up has moved a billed statement's rows, that statement can't be re-matched or
+          billed again: the rows that accounted for its charges are gone, so its charges would grab
+          other receipts. Bill any straggler by hand, archive it with
+          <span class="menu">Archive Row(s) Now...</span>, or move on and Parse the next statement.
+        </p>
+      </div>
+
+      <div class="exc" id="x-contracted">
+        <h3>GPM Contracted Work: assigning an owner by hand</h3>
+        <p class="symptom">Health Check: "N Ready row(s) still need Owner Name + QB Customer ID"</p>
+        <p>
+          <span class="val">GPM Contracted Work</span> behaves like any property except that the owner
+          changes with every receipt. Intake leaves the owner blank; matching still promotes it to
+          Ready.
+        </p>
+        <p>
+          <strong>Type the owner onto the Submissions row</strong>: Owner Name in
+          <span class="cell">col L</span> and QB Customer ID in <span class="cell">col M</span>, any
+          time before Step 7. A row still missing its QB Customer ID shows as NOT BILLED in the
+          pre-flight popup and goes to Error. If the owner is new to QuickBooks, create them there
+          first, then paste their ID in.
+        </p>
+      </div>
+
+      <div class="exc" id="x-description">
+        <h3>A description or GL code is wrong</h3>
+        <p class="symptom">col H reads oddly, or col I is blank or clearly miscoded</p>
+        <p>
+          Use <span class="menu">Fill GL Code / Description for Row(s)...</span>. Give it a row or a
+          range, type <span class="val">description</span>, <span class="val">gl</span> or
+          <span class="val">both</span>, and confirm. It <strong>always overwrites</strong>, unlike the
+          nightly passes, which never touch a filled cell. It works on any status: both fields are
+          internal-only.
+        </p>
+        <p>
+          <span class="cell">col I</span> holds one GL line per item in <span class="cell">col H</span>,
+          in the same order, like <span class="val">6420 — Plumbing Repairs — $24.10</span>. A
+          single-item or unreadable receipt gets one line, <span class="val">NUMBER — Name</span>.
+          Alaina's packet shows each distinct code once with its total.
+        </p>
+        <div class="note">
+          <span class="cl-label">If you redo only the description</span>
+          Filling <span class="val">description</span> alone leaves <span class="cell">col I</span> as it
+          was, so the item lines can drift apart. Use <span class="val">both</span>.
+        </div>
+        <div class="note">
+          <span class="cl-label">Why a description might be one line</span>
+          If the receipt's own numbers don't add up to Submissions <span class="cell">col K</span>
+          within ten cents, the row falls back to a single line with a note in
+          <span class="cell">col R</span>. Fix the amount, then re-fill.
+        </div>
+      </div>
+
+      <div class="exc" id="x-multiphoto">
+        <h3>A receipt that needs more than one photo</h3>
+        <p>
+          The form takes up to five files per submission, and every stage treats them as one receipt:
+          filed together, read together, all attached to the invoice and the emails.
+          <span class="cell">col N</span> holds one link per line.
+        </p>
+        <p>
+          <strong>If someone forgot a page, they resubmit the whole receipt</strong> with all photos.
+          There's no way to add to a row. Then set the incomplete row
+          <span class="chip c-non-billable">Non-Billable</span> so the two don't look alike to the
+          matcher.
+        </p>
+      </div>
+
+      <div class="exc" id="x-gpmpays">
+        <h3>GPM Pays (Non-Billable)</h3>
+        <p>
+          Receipts submitted against the <span class="val">GPM Pays</span> property choice never bill
+          an owner. They land <span class="chip c-non-billable">Non-Billable</span>, skip enrichment
+          and GL coding, and are never chased. They still <em>account for</em> their charge, which
+          reads <span class="val">No bill</span> ("GPM pays"), so it stays out of the Missing receipt
+          noise.
+        </p>
+      </div>
+
+      <div class="exc" id="x-new-cardholder">
+        <h3>A submission from someone not on the Cardholders tab</h3>
+        <p class="symptom">Alert to Matt: "submission error … New cardholder"</p>
+        <p>
+          The form identifies people by the GPM Google account they sign in with, matched against
+          Cardholders <span class="cell">col B</span>. Someone not listed still gets their receipt
+          recorded, under the first part of their email address, with a note. Add them to the
+          Cardholders tab. <a class="jump" href="#upkeep-cardholder">How →</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== REFERENCE: MENU ==================== -->
+    <section id="ref-menu">
+      <div class="sec-head">
+        <p class="eyebrow">Reference</p>
+        <h2>Every menu item</h2>
+      </div>
+      <p>Everything lives under <span class="menu">GPM Billing</span>, top to bottom.</p>
+      <div class="tbl-wrap wide">
+        <table>
+          <thead><tr><th>Menu item</th><th>Risk</th><th>What it does</th></tr></thead>
+          <tbody>
+            <tr><td><span class="menu">Health Check</span></td><td><span class="risk r-free">read-only</span></td>
+                <td>Checks setup and the sheet, writes nothing. <a class="jump" href="#step-1">Step 1 →</a></td></tr>
+            <tr><td><span class="menu">Part 1 — Parse Statement (1 API call)</span></td><td><span class="risk r-free">free normally</span></td>
+                <td>Reads the statement PDF and runs the first match. Once per statement. The label is out of
+                    date: it only costs an API call on the Claude fallback. <a class="jump" href="#step-3">Step 3 →</a></td></tr>
+            <tr><td><span class="menu">Part 1 — Re-run Matching (free)</span></td><td><span class="risk r-free">free</span></td>
+                <td>Applies overrides, re-matches, promotes Matched receipts to Ready, sets unbacked Ready
+                    rows back to Pending, rebuilds Needs a Look. <a class="jump" href="#step-5">Step 5 →</a></td></tr>
+            <tr><td><span class="menu">Send Chase Emails</span></td><td><span class="risk r-irr">emails people</span></td>
+                <td>Emails each cardholder with a Missing receipt, plus a digest. Confirms first.
+                    <a class="jump" href="#step-6">Step 6 →</a></td></tr>
+            <tr><td><span class="menu">Part 2 — Invoice &amp; Send</span></td><td><span class="risk r-irr">bills owners</span></td>
+                <td>Pre-flight popup, then creates and sends the invoices. <a class="jump" href="#step-7">Step 7 →</a></td></tr>
+            <tr><td><span class="menu">Archive Settled Receipts</span></td><td><span class="risk r-free">files photos</span></td>
+                <td>Files receipt photos into Drive folders. Runs on its own after each cycle; by hand it
+                    catches up anything missed.</td></tr>
+            <tr><td><span class="menu">Clear Settled Rows (to Billed Archive)</span></td><td><span class="risk r-cost">moves rows</span></td>
+                <td>Moves settled rows off Submissions. Runs on its own after each cycle.
+                    <a class="jump" href="#x-cleanup">→</a></td></tr>
+            <tr><td><span class="menu">Fix / Retry Error Rows</span></td><td><span class="risk r-cost">may call QuickBooks</span></td>
+                <td>Re-processes every Error row by what's on it. <a class="jump" href="#x-error">→</a></td></tr>
+            <tr><td><span class="menu">Fill GL Code / Description for Row(s)...</span></td><td><span class="risk r-cost">API call per row</span></td>
+                <td>Re-reads the photo and overwrites col H, col I, or both. <a class="jump" href="#x-description">→</a></td></tr>
+            <tr><td><span class="menu">Set Status for Row(s)...</span></td><td><span class="risk r-free">free</span></td>
+                <td>Sets rows to Pending, Ready, Prior Period, Non-Billable or Error, with a preview. Refuses
+                    rows that have an invoice number, and never sets Sent, Credited or Netted.</td></tr>
+            <tr><td><span class="menu">Archive Row(s) Now...</span></td><td><span class="risk r-cost">moves rows</span></td>
+                <td>Moves the rows you name to Billed Archive with your reason, and files their photos in
+                    Billed by hand/&lt;year&gt;. Refuses Ready rows and rows still on an open newer
+                    Reconciliation tab; warns on a Pending refund. Rows below renumber.</td></tr>
+            <tr><td><span class="menu">Ask Claude to Diagnose Row...</span></td><td><span class="risk r-free">files a report</span></td>
+                <td>For a row in Error (or with an error note). Files a report for Matt to follow up.</td></tr>
+            <tr><td><span class="menu">Maintenance → Sync Property Confirm Sections</span></td><td><span class="risk r-cost">edits the form</span></td>
+                <td>Rebuilds the form's property list and confirm pages from PropertyMap, sorted A–Z.
+                    Run after adding or removing a property.</td></tr>
+            <tr><td><span class="menu">Maintenance → Refresh QB Customer List</span></td><td><span class="risk r-cost">writes PropertyMap</span></td>
+                <td>Looks each PropertyMap owner up in QuickBooks, fills the QB Customer ID (col C) on an exact
+                    match and notes the result in col E. Close names are only suggested, never filled.</td></tr>
+            <tr><td><span class="menu">Maintenance → Enrich Receipts (normally automatic, 4am)</span></td><td><span class="risk r-cost">API calls</span></td>
+                <td>Runs the nightly photo-reading pass now.</td></tr>
+            <tr><td><span class="menu">Maintenance → Assign GL Codes (normally automatic, 5am)</span></td><td><span class="risk r-cost">API calls</span></td>
+                <td>Runs the nightly GL pass now.</td></tr>
+            <tr><td><span class="menu">Maintenance → Re-code GL per Item (open rows)...</span></td><td><span class="risk r-cost">API calls</span></td>
+                <td>One-off backfill: gives open Pending/Ready rows with two or more items one GL line per
+                    item. Shows the count and asks first; stops after about four minutes, click again to
+                    continue.</td></tr>
+            <tr><td><span class="menu">Maintenance → Repair GL Chart Numbers</span></td><td><span class="risk r-free">free</span></td>
+                <td>Fixes GL Chart tabs whose code numbers lost their formatting.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <span class="cl-label">No longer in the menu</span>
+        Sync Form Choices (gone; the form no longer has a cardholder dropdown) and the Test items
+        (testing now runs from the editor only).
+      </div>
+    </section>
+
+    <!-- ==================== REFERENCE: EDITOR ==================== -->
+    <section id="ref-editor">
+      <div class="sec-head">
+        <p class="eyebrow">Reference</p>
+        <h2>Run from the Apps Script editor</h2>
+      </div>
+      <p>
+        Open the sheet → Extensions → Apps Script, pick the file on the left, choose the function in
+        the toolbar and click Run. The dry runs change nothing and email the result only to whoever
+        runs them.
+      </p>
+      <div class="tbl-wrap wide">
+        <table>
+          <thead><tr><th>Function</th><th>File</th><th>When</th></tr></thead>
+          <tbody>
+            <tr><td><span class="val">runBillingCycle</span></td><td>billingCycle.gs</td>
+                <td>Resume a stalled Invoice &amp; Send. <a class="jump" href="#x-stalled">→</a></td></tr>
+            <tr><td><span class="val">finishBillingCycle</span></td><td>billingCycle.gs</td>
+                <td>Resend missing owner emails / packet after fixing the cause. <a class="jump" href="#x-after-send">→</a></td></tr>
+            <tr><td><span class="val">dryRunPackage4</span></td><td>dryRun.gs</td>
+                <td>What would block Invoice &amp; Send right now, with a CSV.</td></tr>
+            <tr><td><span class="val">dryRunClearSettled</span></td><td>clearSettled.gs</td>
+                <td>What the clean-up would move, skip and leave.</td></tr>
+            <tr><td><span class="val">dryRunOwnerEmails</span></td><td>ownerEmail.gs</td>
+                <td>Previews each owner-route email from the most recent cycle, built exactly as the owner
+                    would get it. QuickBooks is only read.</td></tr>
+            <tr><td><span class="val">dryRunPacket</span> / <span class="val">sendPacketPreviewToMe</span></td><td>dryRunPacket.gs</td>
+                <td>Check or preview Alaina's receipt packet for a period.</td></tr>
+            <tr><td><span class="val">dryRunBaseline</span>, <span class="val">dryRunPackage1</span>, <span class="val">dryRunPackage3</span></td><td>dryRun.gs</td>
+                <td>Matt's before/after checks from the guard-rail work. Not part of a normal cycle.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- ==================== REFERENCE: STATUS ==================== -->
+    <section id="ref-status">
+      <div class="sec-head">
+        <p class="eyebrow">Reference</p>
+        <h2>Every status</h2>
+      </div>
+      <h3>Submissions, col O</h3>
+      <div class="tbl-wrap wide">
+        <table>
+          <thead><tr><th>Status</th><th>Means</th><th>Bills?</th></tr></thead>
+          <tbody>
+            <tr><td><span class="chip c-pending">Pending</span></td><td>Submitted, waiting for its charge.</td><td>Not yet</td></tr>
+            <tr><td><span class="chip c-ready">Ready</span></td><td>Matched to a charge; bills at the next Invoice &amp; Send.</td><td>Yes</td></tr>
+            <tr><td><span class="chip c-sent">Sent</span></td><td>Invoiced. Invoice number in col P.</td><td>Done</td></tr>
+            <tr><td><span class="chip c-credited">Credited</span></td><td>A refund that became a Credit Memo.</td><td>Done</td></tr>
+            <tr><td><span class="chip c-netted">Netted — No Bill</span></td><td>A refund and its purchase cancelled out.</td><td>Never</td></tr>
+            <tr><td><span class="chip c-non-billable">Non-Billable</span></td><td>GPM pays, or a duplicate you set aside.</td><td>Never</td></tr>
+            <tr><td><span class="chip c-prior">Prior Period</span></td><td>Belongs to a closed statement; the system did not bill it.</td><td>Never (by hand)</td></tr>
+            <tr><td><span class="chip c-error">Error</span></td><td>Stuck; the reason is in col R.</td><td>After Fix / Retry</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h3>Reconciliation, col G</h3>
+      <p>
+        <span class="val">Matched</span>, <span class="val">Needs a look</span> (blocks),
+        <span class="val">Missing receipt</span> (never blocks), <span class="val">No bill</span>.
+        <a class="jump" href="#step-5">Detail →</a>
+      </p>
+      <h3>Reconciliation Credits, col G</h3>
+      <p>
+        <span class="val">Refund — would net, no bill</span> and
+        <span class="val">Refund — would credit</span> are proposals waiting for your tick. This tab
+        still uses the older matcher, so you may also see older flag names there (for example
+        Double Matched or Over charge); they mean the same thing: fix the detail, then Re-run.
+      </p>
+    </section>
+
+    <!-- ==================== REFERENCE: TABS ==================== -->
+    <section id="ref-tabs">
+      <div class="sec-head">
+        <p class="eyebrow">Reference</p>
+        <h2>Every tab</h2>
+      </div>
+      <div class="tbl-wrap wide">
+        <table>
+          <thead><tr><th>Tab</th><th>Who writes it</th><th>What's on it</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Submissions</strong></td><td>Form + system + you</td>
+                <td>One row per receipt, columns A–U: Timestamp, Employee, Property Address, Unit Number,
+                    Purchase Date, Amount (Raw), Description, Cleaned Description (H), GL Code (I), Notes,
+                    Amount (Parsed) (K), Owner Name (L), QB Customer ID (M), Receipt Image URL (N),
+                    Status (O), Invoice # (P), Invoice Date (Q), Error Notes (R), Receipt Date (S),
+                    Merchant (T), Statement Period (U).</td></tr>
+            <tr><td><strong>Reconciliation</strong></td><td>System (rebuilt each run)</td>
+                <td>One row per charge, A–O: Post Date, Trans Date, Ref #, Cardholder, Vendor, Amount,
+                    Status (G), Receipt Row (H), Receipt Amount, Difference, Receipt link (K), Approve
+                    (L, retired, ignored), Notes (M), Override Amount (N), Statement Period.</td></tr>
+            <tr><td><strong>Reconciliation Credits</strong></td><td>System + your tick</td>
+                <td>One row per statement credit; Approve tick in col J.</td></tr>
+            <tr><td><strong>Needs a Look</strong></td><td>System (rebuilt each run)</td>
+                <td>The open work list, blockers first, with the fix for each.</td></tr>
+            <tr><td><strong>Statements</strong></td><td>Parse Statement</td>
+                <td>One row per parsed statement.</td></tr>
+            <tr><td><strong>PropertyMap</strong></td><td>You</td>
+                <td>One row per property. <a class="jump" href="#upkeep-propertymap">→</a></td></tr>
+            <tr><td><strong>Cardholders</strong></td><td>You</td>
+                <td>Who submits, and how the statement prints them. <a class="jump" href="#upkeep-cardholder">→</a></td></tr>
+            <tr><td><strong>noReceipt</strong></td><td>You</td>
+                <td>Standing "never chase" rules. <a class="jump" href="#x-missing">→</a></td></tr>
+            <tr><td><strong>Merchant Map</strong></td><td>You</td>
+                <td>Statement vendor ↔ receipt store pairs. <a class="jump" href="#x-store">→</a></td></tr>
+            <tr><td><strong>GL Memory</strong></td><td>System</td>
+                <td>GL codes learned from billed receipts, reused before asking Claude.</td></tr>
+            <tr><td><strong>GL Chart - App11 / Oakwood / Jefferson / Pinery / Indian Village</strong></td><td>You (rarely)</td>
+                <td>The chart of accounts for each AppFolio database.</td></tr>
+            <tr><td><strong>Config</strong></td><td>You</td>
+                <td>Settings. <a class="jump" href="#ref-config">→</a></td></tr>
+            <tr><td><strong>Billed Archive</strong></td><td>System</td>
+                <td>Rows moved off Submissions: the same columns plus Archived At and Archive Reason.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <h4>Drive folders</h4>
+      <p>
+        The statement folder (with <span class="val">Processed</span> inside), one folder per
+        statement period with a subfolder per property, <span class="val">GPM Pays/&lt;year&gt;</span>,
+        <span class="val">Unbilled/&lt;year&gt;</span> and <span class="val">Billed by hand/&lt;year&gt;</span>,
+        plus a by-cardholder copy of every photo.
+      </p>
+    </section>
+
+    <!-- ==================== REFERENCE: MATCHING ==================== -->
+    <section id="ref-matching">
+      <div class="sec-head">
+        <p class="eyebrow">Reference</p>
+        <h2>How Reconciliation decides</h2>
+      </div>
+      <ul>
+        <li><strong>An exact match</strong> is the same cardholder, the same amount to the cent, and a
+            receipt date from 7 days before to 4 days after the charge's transaction date.</li>
+        <li>When several receipts qualify, a billable one beats a no-bill one and the closest date wins.
+            The order of rows on the sheet never matters. A real tie is Needs a look.</li>
+        <li>Store names are compared after ignoring store numbers, places, company suffixes and
+            card-processor prefixes. A Merchant Map row settles a known pair.</li>
+        <li>A <strong>split</strong> matches only when it's exact, in the window, and the only
+            combination that works.</li>
+        <li>Different amounts never match automatically. Up to three "Closest:" suggestions are shown
+            on the Missing receipt instead.</li>
+        <li>A charge nothing matched becomes <span class="val">No bill</span> if a noReceipt rule
+            covers it, otherwise <span class="val">Missing receipt</span>.</li>
+        <li>Nothing typed on the Reconciliation tab survives a run except a pending Override Amount.</li>
+      </ul>
+    </section>
+
+    <!-- ==================== REFERENCE: CONFIG ==================== -->
+    <section id="ref-config">
+      <div class="sec-head">
+        <p class="eyebrow">Reference</p>
+        <h2>Config keys</h2>
+      </div>
+      <p>The Config tab holds one key per row. Names only here; ask Matt for values.</p>
+      <div class="tbl-wrap wide">
+        <table>
+          <thead><tr><th>Key</th><th>What it's for</th></tr></thead>
+          <tbody>
+            <tr><td><span class="cell">FORM_ID</span></td><td>The receipt form. Blocking in Health Check.</td></tr>
+            <tr><td><span class="cell">STATEMENT_FOLDER_ID</span></td><td>Where you drop the statement PDF (an ID or a folder link both work).</td></tr>
+            <tr><td><span class="cell">STATEMENT_END_DATE</span></td><td>The end of the last billed statement. Moved forward automatically when a cycle finishes; decides Prior Period at intake and the clean-up cutoff. Never blank it.</td></tr>
+            <tr><td><span class="cell">QB_REIMBURSEMENT_ITEM_ID</span></td><td>The QuickBooks item every invoice line uses.</td></tr>
+            <tr><td><span class="cell">ALAINA_EMAIL</span></td><td>Alaina: invoice cc, summary, receipt packet, QuickBooks reminders.</td></tr>
+            <tr><td><span class="cell">LAURA_EMAIL</span></td><td>Laura (president): CC Laura copies, owner-route emails, digests.</td></tr>
+            <tr><td><span class="cell">JASON_EMAIL</span></td><td>Jason: the Missing receipts digest.</td></tr>
+            <tr><td><span class="cell">MATT_EMAIL</span></td><td>Matt: every alert, cycle finished, clean-up summary.</td></tr>
+            <tr><td><span class="cell">OWNER_EMAIL_REPLY_TO</span></td><td>Reply-to on owner-route emails. Blank means Laura.</td></tr>
+            <tr><td><span class="cell">OWNER_EMAIL_LOGO_FILE_ID</span></td><td>Logo image on owner-route emails. Blank means a text wordmark.</td></tr>
+            <tr><td><span class="cell">CARDHOLDER_MIRROR_FOLDER_ID</span></td><td>Where the by-cardholder photo copies go.</td></tr>
+            <tr><td><span class="cell">TEST_MODE</span>, <span class="cell">TEST_ROWS</span>, <span class="cell">TEST_EMAIL_OVERRIDE</span></td>
+                <td>Testing only. Off and blank for a real cycle. An override left set with test mode off
+                    sends every email to one inbox; Health Check shows a STOP banner.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="note">
+        <span class="cl-label">Not on the Config tab</span>
+        QuickBooks and Claude credentials, the statement parser's address and secret, and the receipts
+        folder live in the script's own settings (Script Properties). Matt's job. Health Check reports
+        if any are missing.
+      </div>
+    </section>
+
+    <!-- ==================== REFERENCE: EMAIL ==================== -->
+    <section id="ref-email">
+      <div class="sec-head">
+        <p class="eyebrow">Reference</p>
+        <h2>Who gets emailed, and when</h2>
+      </div>
+      <div class="tbl-wrap wide">
+        <table>
+          <thead><tr><th>Email</th><th>To</th><th>When</th></tr></thead>
+          <tbody>
+            <tr><td>Receipt received — &lt;address&gt; — &lt;amount&gt;</td><td>The submitter</td><td>Each submission that lands Pending, Non-Billable or Prior Period</td></tr>
+            <tr><td>GPM CC Billing — submission error</td><td>Matt</td><td>A submission landed in Error, or came from someone not on Cardholders</td></tr>
+            <tr><td>GPM CC Billing — N receipt(s) from a closed statement period</td><td>Laura</td><td>About ten minutes after Prior Period receipts arrive</td></tr>
+            <tr><td>Receipt needed — &lt;period&gt;</td><td>Each cardholder chased (replies go to Matt)</td><td>Send Chase Emails</td></tr>
+            <tr><td>Missing receipts — &lt;period&gt;</td><td>Laura, Jason</td><td>Send Chase Emails</td></tr>
+            <tr><td>The QuickBooks invoice</td><td>Owner's AppFolio address, cc Alaina (+ Laura if CC Laura)</td><td>Invoice &amp; Send, normal route</td></tr>
+            <tr><td>Invoice #… from Green Property Management — &lt;period&gt;</td><td>Owner, cc Laura</td><td>After the cycle, owner route</td></tr>
+            <tr><td>GPM CC Billing — &lt;period&gt;</td><td>Alaina</td><td>Cycle complete</td></tr>
+            <tr><td>GPM CC Billing — &lt;period&gt; (your properties)</td><td>Laura</td><td>Cycle complete, if any CC Laura owners</td></tr>
+            <tr><td>GPM CC Billing — cycle finished (&lt;period&gt;)</td><td>Matt, Laura</td><td>Cycle complete</td></tr>
+            <tr><td>CC Receipts — &lt;period&gt;</td><td>Alaina (+ Laura, your properties)</td><td>After the owner emails</td></tr>
+            <tr><td>GPM CC Billing — clear settled rows: …</td><td>Matt</td><td>After the clean-up</td></tr>
+            <tr><td>Every other GPM CC Billing alert</td><td>Matt</td><td>Something failed; the alert says what to run</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        QuickBooks' own overdue reminders go to Alaina on the normal route and to Laura on the owner
+        route. When <span class="cell">TEST_EMAIL_OVERRIDE</span> is set, all of the above go to that
+        one address instead.
+      </p>
+    </section>
+
+    <!-- ==================== UPKEEP ==================== -->
+    <section id="upkeep">
+      <div class="sec-head">
+        <p class="eyebrow">Data upkeep</p>
+        <h2>Keeping the lookup tabs right</h2>
+      </div>
+
+      <h3 id="upkeep-propertymap">PropertyMap</h3>
+      <div class="spec">
+        <div class="spec-row"><span class="spec-key">col A</span><span>Address, exactly as the form shows it.</span></div>
+        <div class="spec-row"><span class="spec-key">col B</span><span>Owner name.</span></div>
+        <div class="spec-row"><span class="spec-key">col C</span><span>QB Customer ID. Without it the property can't bill.</span></div>
+        <div class="spec-row"><span class="spec-key">col D</span><span>The owner's AppFolio email: where QuickBooks sends the invoice, and which GL chart applies.</span></div>
+        <div class="spec-row"><span class="spec-key">col E</span><span>Match notes from Refresh QB Customer List.</span></div>
+        <div class="spec-row"><span class="spec-key">col F</span><span><strong>CC Laura</strong> checkbox: Laura is copied on that owner's invoice and gets them in her filtered emails.</span></div>
+        <div class="spec-row"><span class="spec-key">col G</span><span>GL Chart. Written by the system; don't edit.</span></div>
+        <div class="spec-row"><span class="spec-key">"Send to Owner"</span><span>Checkbox, found by its header. Tick it on <em>every</em> property of an owner who should get the owner-route email.</span></div>
+        <div class="spec-row"><span class="spec-key">"Owner Email"</span><span>Found by its header. The owner's own address(es). Required when Send to Owner is ticked.</span></div>
+      </div>
+      <p>
+        After adding or removing a property, run <span class="menu">Maintenance → Sync Property Confirm
+        Sections</span> so the form matches. Don't rename the "Send to Owner" or "Owner Email" headers.
+      </p>
+
+      <h3 id="upkeep-cardholder">Cardholders</h3>
+      <div class="spec">
+        <div class="spec-row"><span class="spec-key">col A</span><span>Employee name, as it should appear on Submissions.</span></div>
+        <div class="spec-row"><span class="spec-key">col B</span><span>Their GPM Google sign-in email. This is how the form knows who submitted, and where chase emails go.</span></div>
+        <div class="spec-row"><span class="spec-key">col C</span><span>Statement Name: how the bank prints them (<span class="val">LAST,FIRST</span>). Several spellings separated by <span class="val">;</span>. Blank means every one of their charges reads Missing receipt.</span></div>
+      </div>
+
+      <h3>noReceipt and Merchant Map</h3>
+      <p>
+        Both are typed by hand. <a class="jump" href="#x-missing">noReceipt →</a>
+        <a class="jump" href="#x-store">Merchant Map →</a>
+      </p>
+    </section>
+
+    <!-- ==================== SETUP ==================== -->
+    <section id="setup">
+      <div class="sec-head">
+        <p class="eyebrow">Rarely needed</p>
+        <h2>Setting up from scratch</h2>
+      </div>
+      <p>
+        Matt's job, once. Each of these is run from the Apps Script editor; each is safe to run again.
+      </p>
+      <div class="tbl-wrap wide">
+        <table>
+          <thead><tr><th>Function</th><th>File</th><th>Installs</th></tr></thead>
+          <tbody>
+            <tr><td><span class="val">installDailyEnrichTrigger</span></td><td>enrichReceipts.gs</td><td>The 4am receipt reading</td></tr>
+            <tr><td><span class="val">installDailyGLTrigger</span></td><td>glCodes.gs</td><td>The 5am GL coding</td></tr>
+            <tr><td><span class="val">installFileOrganizeRetryTrigger</span></td><td>onFormSubmit.gs</td><td>The 15-minute photo filing retry</td></tr>
+            <tr><td><span class="val">installBillingWatchdogTrigger</span></td><td>billingCycle.gs</td><td>The 15-minute billing watchdog</td></tr>
+            <tr><td><span class="val">installReceiptPacketCrashCheckTrigger</span></td><td>receiptEmail.gs</td><td>The 7am packet crash check</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Health Check reports each of these. The form-submit trigger and the credentials are also
+        Matt's. QuickBooks refresh tokens rotate on every use, so if QuickBooks calls start failing
+        across the board, a stale token is the likely cause.
+      </p>
+      <h3>One-time form setting</h3>
+      <p>
+        The "Receipt Photo" question must allow multiple files, max 5, in the Form editor. This can't be
+        set from code. If multi-photo receipts aren't arriving as several links in
+        <span class="cell">col N</span>, check that setting.
+      </p>
+    </section>
+
+    <p id="noresults">No matches in this runbook. Try a shorter phrase — cell references like
+       <span class="cell">col K</span> and status names both work.</p>
+
+  </main>
+</div>
+<script>
+(function () {
+  var input   = document.getElementById('search');
+  var noRes   = document.getElementById('noresults');
+  var shell   = document.querySelector('.shell');
+
+  // Blocks that get shown/hidden as units. Sections are containers, so the
+  // granular units inside them (steps, exception cards) are matched on their
+  // own — otherwise one hit lights up an entire section.
+  var units = Array.prototype.slice.call(
+    document.querySelectorAll('.step, .exc, .main > section')
+  );
+
+  // A section is only hidden when it has no visible granular child AND no
+  // text hit of its own.
+  function granularChildren(el) {
+    return Array.prototype.slice.call(el.querySelectorAll('.step, .exc'));
+  }
+
+  var originals = new WeakMap();
+  function stash(el) {
+    if (!originals.has(el)) originals.set(el, el.innerHTML);
+    return originals.get(el);
+  }
+
+  function clearMarks() {
+    units.forEach(function (u) {
+      if (originals.has(u)) u.innerHTML = originals.get(u);
+    });
+  }
+
+  function escapeRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+
+  // Walk text nodes only, so tags and attributes are never corrupted.
+  function highlight(root, term) {
+    var re = new RegExp(escapeRe(term), 'gi');
+    var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+        var p = node.parentNode;
+        if (p && (p.tagName === 'SCRIPT' || p.tagName === 'STYLE' || p.tagName === 'MARK')) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return re.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var targets = [];
+    while (walker.nextNode()) targets.push(walker.currentNode);
+
+    targets.forEach(function (node) {
+      var frag = document.createDocumentFragment();
+      var text = node.nodeValue;
+      var last = 0, m;
+      re.lastIndex = 0;
+      while ((m = re.exec(text)) !== null) {
+        if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+        var mark = document.createElement('mark');
+        mark.textContent = m[0];
+        frag.appendChild(mark);
+        last = m.index + m[0].length;
+        if (m[0].length === 0) re.lastIndex++;
+      }
+      if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+      node.parentNode.replaceChild(frag, node);
+    });
+  }
+
+  function reset() {
+    clearMarks();
+    units.forEach(function (u) { u.classList.remove('hidden-by-search'); });
+    noRes.classList.remove('on');
+    shell.classList.remove('searching');
+  }
+
+  function run(term) {
+    if (!term || term.length < 2) { reset(); return; }
+
+    clearMarks();
+    shell.classList.add('searching');
+    var lower = term.toLowerCase();
+    var anyHit = false;
+
+    // Pass 1 — granular units.
+    var granular = document.querySelectorAll('.step, .exc');
+    Array.prototype.forEach.call(granular, function (el) {
+      stash(el);
+      var hit = el.textContent.toLowerCase().indexOf(lower) !== -1;
+      el.classList.toggle('hidden-by-search', !hit);
+      if (hit) { anyHit = true; highlight(el, term); }
+    });
+
+    // Pass 2 — sections, judged on their own text or a surviving child.
+    Array.prototype.forEach.call(document.querySelectorAll('.main > section'), function (sec) {
+      var kids = granularChildren(sec);
+      var childVisible = kids.some(function (k) { return !k.classList.contains('hidden-by-search'); });
+      var ownHit = false;
+
+      if (kids.length === 0) {
+        stash(sec);
+        ownHit = sec.textContent.toLowerCase().indexOf(lower) !== -1;
+        if (ownHit) highlight(sec, term);
+      } else {
+        // Highlight the section's own chrome (headings, intros) without
+        // disturbing the granular children already handled above.
+        Array.prototype.forEach.call(sec.children, function (child) {
+          if (child.classList.contains('step') || child.classList.contains('exc')) return;
+          if (child.textContent.toLowerCase().indexOf(lower) !== -1) {
+            ownHit = true;
+            stash(child);
+            highlight(child, term);
+          }
+        });
+      }
+
+      var show = childVisible || ownHit;
+      sec.classList.toggle('hidden-by-search', !show);
+      if (show) anyHit = true;
+    });
+
+    noRes.classList.toggle('on', !anyHit);
+  }
+
+  var timer;
+  input.addEventListener('input', function () {
+    clearTimeout(timer);
+    var v = input.value.trim();
+    timer = setTimeout(function () { run(v); }, 130);
+  });
+
+  input.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { input.value = ''; reset(); input.blur(); }
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && document.activeElement !== input) {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    }
+  });
+
+  // A jump link into a hidden section should clear the filter first.
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest ? e.target.closest('a[href^="#"]') : null;
+    if (!a) return;
+    if (input.value) {
+      input.value = '';
+      reset();
+      var id = a.getAttribute('href').slice(1);
+      var target = document.getElementById(id);
+      if (target) {
+        e.preventDefault();
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        history.replaceState(null, '', '#' + id);
+      }
+    }
+  });
+})();
+</script>
+
+</body></html>
