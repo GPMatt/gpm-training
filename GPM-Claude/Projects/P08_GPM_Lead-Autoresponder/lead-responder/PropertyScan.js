@@ -590,3 +590,64 @@ function addGoldRow20261120() {
   Object.keys(values).forEach(function (k) { sheet.getRange(r, col[k]).setValue(values[k]); });
   Logger.log('Added 28/30 Gold as row ' + r + ' (Off)\n' + ss.getUrl());
 }
+
+// addBuildingNumbers20261202() (PropertyScan.gs): one-time, safe to re-run.
+// Properties whose units sit at building numbers other than the AppFolio
+// property address (Oak Valley = 2935 in AppFolio, units at 2827…2915). A lead
+// naming only "2839 Oak Valley Ave" matched no row. Source (2026-12-02):
+// Supabase fact_rent_roll unit labels (Pinery/IVA, week 2026-11-30) and
+// fact_unit_directory unit_street_1 (account 11). HOAs excluded (Matt's rule).
+// Each row is found by its ANCHOR phrase (the property's own address), not by
+// name. A phrase already on another row is never added (it would cause AMBIGUOUS).
+var FIX_20261202_ADD = {
+  '2935 oak valley': ['2827 oak valley', '2839 oak valley', '2847 oak valley', '2857 oak valley', '2867 oak valley',
+                      '2877 oak valley', '2880 oak valley', '2890 oak valley', '2915 oak valley'],
+  '2340 michael': ['2223 michael', '2231 michael', '2233 michael', '2235 michael', '2280 michael', '2350 michael', '2361 michael'],
+  '1960 burton': ['1966 burton', '1970 burton'],
+  '30 s main': ['32 s main'],
+  '1013 fremont': ['1015 fremont'],
+  '16 packard': ['18 packard'],
+  '2081 shangrai la': ['2083 shangrai la'],
+  '538 56th': ['536 56th'],
+  '811 park': ['813 park'],
+  '917 park': ['919 park'],
+  '1956 crestmoor': ['1958 crestmoor'],
+  '3718 groveland': ['3716 groveland'],
+  '90 wealthy': ['415 sheldon'],
+  '5924 christie': ['5926 christie', '5928 christie', '5930 christie', '5932 christie', '5934 christie'],
+  '5943 8th': ['5957 8th', '5969 8th', '5979 8th', '5993 8th', '5999 8th', '6009 8th', '6025 8th', '6029 8th'],
+  '2700 clyde park': ['2704 clyde park', '2720 clyde park', '2657 mckee', '2715 mckee', '2721 mckee'],
+  '411 college': ['413 college'],
+  '445 knapp': ['453 knapp'],
+  '2121 leonard': ['2131 leonard'],
+  '3001 woodcliff': ['3003 woodcliff'],
+  '28 gold': ['30 gold']
+};
+function addBuildingNumbers20261202() {
+  var ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('PROFILES_SHEET_ID'));
+  var sheet = ss.getSheetByName(PROPERTIES_TAB);
+  var header = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+  var pCol = header.indexOf('Property'), mCol = header.indexOf('MatchPhrases');
+  var data = sheet.getRange(2, 1, sheet.getLastRow() - 1, header.length).getValues();
+  var lists = data.map(function (r) {
+    return String(r[mCol]).split(';').map(function (s) { return s.trim().toLowerCase(); }).filter(String);
+  });
+  var log = [];
+  Object.keys(FIX_20261202_ADD).forEach(function (anchor) {
+    var rows = [];
+    lists.forEach(function (l, i) { if (l.indexOf(anchor) >= 0) rows.push(i); });
+    if (rows.length !== 1) { log.push((rows.length ? 'SKIPPED, ' + rows.length + ' rows have "' : 'NO ROW has "') + anchor + '"'); return; }
+    var i = rows[0], added = [];
+    FIX_20261202_ADD[anchor].forEach(function (ph) {
+      if (lists[i].indexOf(ph) >= 0) return;
+      var other = lists.findIndex(function (l, j) { return j !== i && l.indexOf(ph) >= 0; });
+      if (other >= 0) { log.push('CLASH, not added: "' + ph + '" is already on ' + data[other][pCol]); return; }
+      lists[i].push(ph); added.push(ph);
+    });
+    if (added.length) {
+      sheet.getRange(i + 2, mCol + 1).setValue(lists[i].join('; '));
+      log.push(data[i][pCol] + ': added ' + added.join(', '));
+    }
+  });
+  Logger.log((log.length ? log.join('\n') : 'Nothing to change.') + '\n' + ss.getUrl());
+}
