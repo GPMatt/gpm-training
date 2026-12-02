@@ -69,6 +69,11 @@ function unitHint_(s) {
   return digits ? { unit: digits[digits.length - 1].replace(/^0+(?=.)/, '') } : null;
 }
 
+// Accounts that hold only a few fixed properties, each on its own street
+// (Pinery = Pinery Woods on Michael Ave + Oak Valley on Oak Valley Ave;
+// IVA; Oakwood). See matchCard_ building step.
+var FIXED_ACCOUNTS = ['greenproperty7', 'greenproperty', 'greenproperty9'];
+
 function phraseList_(p) {
   return String(p.MatchPhrases || '').toLowerCase().split(';').map(function (s) { return s.trim(); }).filter(String);
 }
@@ -99,7 +104,16 @@ function matchCard_(card, listings, profiles) {
     var a = addressParts_(l.address);
     if (!a) return false;
     if (buildings.some(function (b) { return b.num === a.num && b.street === a.street; })) return true;
-    return profile && phraseList_(profile).some(function (ph) { return /^\d/.test(ph) && containsPhrase_(l.address, ph); });
+    if (!profile) return false;
+    if (phraseList_(profile).some(function (ph) { return /^\d/.test(ph) && containsPhrase_(l.address, ph); })) return true;
+    // Complexes in the fixed accounts post units under other building numbers
+    // (Oak Valley Apartments = 2935 in AppFolio, units posted at 2839). Those
+    // accounts hold a few fixed properties on different streets, so the street
+    // alone is safe there. Never in greenproperty11: different owners share streets.
+    return FIXED_ACCOUNTS.indexOf(card.account) >= 0 && phraseList_(profile).some(function (ph) {
+      var street = ph.replace(/^\d+\s+/, '');
+      return /^\d/.test(ph) && street !== ph && containsPhrase_(l.address, street);
+    });
   });
 
   if (!profile) {
