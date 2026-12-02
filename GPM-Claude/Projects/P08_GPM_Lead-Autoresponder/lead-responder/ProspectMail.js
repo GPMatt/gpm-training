@@ -147,11 +147,16 @@ function prospectMailSheet_() {
 // older than the 3-day live window can be handed to the PM by hand.
 var PROSPECT_MAIL_BACKLOG_DAYS = 60;
 
-function prospectMailBacklogReport() {
+function prospectMailLast7Days() {
+  prospectMailBacklogReport(7);
+}
+
+function prospectMailBacklogReport(days) {
+  if (typeof days !== 'number') days = PROSPECT_MAIL_BACKLOG_DAYS; // the editor's Run passes an event object
   var profiles = loadProfiles_();
   var known = knownProspects_();
   var found = [];
-  var q = 'newer_than:' + PROSPECT_MAIL_BACKLOG_DAYS + 'd -in:sent -in:trash -in:spam -in:chats';
+  var q = 'newer_than:' + days + 'd -in:sent -in:trash -in:spam -in:chats';
   for (var start = 0; start < 1000; start += 100) {
     var threads = GmailApp.search(q, start, 100);
     GmailApp.getMessagesForThreads(threads).forEach(function (msgs) {
@@ -166,8 +171,8 @@ function prospectMailBacklogReport() {
     if (threads.length < 100) break;
   }
   var body = found.length
-    ? found.length + ' prospect email(s) reached the automation inbox in the last ' + PROSPECT_MAIL_BACKLOG_DAYS + ' days:\n\n' + found.join('\n')
-    : 'No prospect emails reached the automation inbox in the last ' + PROSPECT_MAIL_BACKLOG_DAYS + ' days.';
+    ? found.length + ' prospect email(s) reached the automation inbox in the last ' + days + ' days:\n\n' + found.join('\n')
+    : 'No prospect emails reached the automation inbox in the last ' + days + ' days.';
   GmailApp.sendEmail(ALERT_EMAIL, 'Lead responder: prospect emails in the automation inbox (' + found.length + ')', body, { name: SENDER_NAME });
   Logger.log(body);
 }
