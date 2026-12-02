@@ -279,7 +279,7 @@ function readResponderHistory_(log) {
     var take = Math.min(n, 5000);
     var col = function (name) { return RESPONDER_LOG_HEADER.indexOf(name); };
     log.getRange(log.getLastRow() - take + 1, 1, take, RESPONDER_LOG_HEADER.length).getValues().forEach(function (r) {
-      var id = r[col('MsgId')], action = r[col('Action')];
+      var id = r[col('MsgId')], action = String(r[col('Action')]).replace(/^REDO /, '');
       if (action === 'ERROR') {
         errors[id] = (errors[id] || 0) + 1;
         if (errors[id] >= MAX_ERROR_RETRIES) done[id] = true;
@@ -313,4 +313,55 @@ function firstName_(name) {
   // Keep "JoNisa" as typed; only fix all-lowercase or ALL-CAPS names.
   if (first === first.toLowerCase() || first === first.toUpperCase()) first = first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
   return first;
+}
+
+// Re-answer leads that got a false "no posted unit" alert (2026-12-02: Oak
+// Valley units are posted at 2839, the row only knew 2935). Looks at
+// ResponderLog rows from the last 36 hours with Outcome NO_VACANCY and no reply
+// sent, re-matches each card against today's sheet + listings, and replies the
+// normal way when it now finds units. One reply per prospect (the 14-day rule).
+//   previewMissedLeads()  → logs who WOULD get a reply. Sends nothing.
+//   sendMissedLeads()     → sends them and adds normal ResponderLog rows.
+function previewMissedLeads() { return redoMissedLeads_(false); }
+function sendMissedLeads() { return redoMissedLeads_(true); }
+
+function redoMissedLeads_(send) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var log = responderLogSheet_();
+    var history = readResponderHistory_(log);
+    var col = function (name) { return RESPONDER_LOG_HEADER.indexOf(name); };
+    var n = log.getLastRow() - 1;
+    var rows = n > 0 ? log.getRange(2, 1, n, RESPONDER_LOG_HEADER.length).getValues() : [];
+    var cutoff = Date.now() - 36 * 3600e3;
+    var redone = {};
+    rows.forEach(function (r) { if (/^REDO/.test(r[col('Action')])) redone[r[col('MsgId')]] = true; });
+    var profiles = loadProfiles_(), listings = fetchAllListings_();
+    var out = [], newRows = [], seen = {};
+    rows.forEach(function (r) {
+      var id = r[col('MsgId')];
+      if (r[col('Outcome')] !== 'NO_VACANCY' || r[col('Action')] !== 'ALERT') return;
+      if (new Date(r[col('Logged')]).getTime() < cutoff || redone[id] || seen[id]) return;
+      seen[id] = true;
+      var msg = GmailApp.getMessageById(id);
+      var card = parseGuestCard_(msg.getSubject(), msg.getBody());
+      var match = matchCard_(card, listings, profiles.properties);
+      var key = card.email + '|' + (match.profile && match.profile.Property);
+      var line = card.name + ' <' + card.email + '> ' + (match.profile ? match.profile.Property : '?') + ': ' + match.outcome +
+        ' (' + match.building.length + ' units)';
+      if (match.outcome !== 'UNIT' && match.outcome !== 'BUILDING') { out.push('STILL NO UNIT  ' + line); return; }
+      if (match.profile.Status !== 'Live' && match.profile.Status !== 'Test') { out.push('ROW NOT LIVE   ' + line); return; }
+      if (history.recent[key]) { out.push('ALREADY SENT   ' + line); return; }
+      if (!send) { history.recent[key] = Date.now(); out.push('WOULD SEND     ' + line); return; }
+      var row = handleGuestCard_(msg, profiles, listings, history);
+      row[col('Action')] = 'REDO ' + row[col('Action')];
+      newRows.push(row);
+      out.push(row[col('Action')] + '  ' + line);
+    });
+    if (newRows.length) log.getRange(log.getLastRow() + 1, 1, newRows.length, RESPONDER_LOG_HEADER.length).setValues(newRows);
+    Logger.log((send ? 'SENT:\n' : 'PREVIEW, nothing sent:\n') + (out.join('\n') || 'No missed leads in the last 36 hours.'));
+  } finally {
+    lock.releaseLock();
+  }
 }
