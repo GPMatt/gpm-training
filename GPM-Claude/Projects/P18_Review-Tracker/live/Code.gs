@@ -566,7 +566,9 @@ function refreshDropdowns() {
     if (listItem.getTitle() === 'Property (GBP)') listItem.setChoiceValues(properties);
   });
 
-  SpreadsheetApp.getUi().alert('Dropdowns updated: ' + employees.length + ' employees, ' + properties.length + ' properties.');
+  var msg = 'Dropdowns updated: ' + employees.length + ' employees, ' + properties.length + ' properties.';
+  Logger.log(msg);
+  try { SpreadsheetApp.getUi().alert(msg); } catch (e) { /* run from the editor: the log has it */ }
 }
 
 function getFormId_() {
@@ -593,19 +595,26 @@ function onOpen() {
  * shifting only those cells up. Everyone else's totals stay lined up. Her old
  * Reviews rows stay as history. Asks first if she has reviews or ledger values.
  */
-function removeJill20261204() {
+function removeJill20261204() { removeJill_(false); }
+
+/** Editor only, after removeJill20261204 logged her reviews/owed amounts and stopped: removes her anyway. */
+function removeJill20261204Anyway() { removeJill_(true); }
+
+function removeJill_(force) {
   var NAME = 'Jill';
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var ui = SpreadsheetApp.getUi();
+  var ui = null;
+  try { ui = SpreadsheetApp.getUi(); } catch (e) { ui = null; }   // null when run from the editor
+  var tell = function(m) { Logger.log(m); if (ui) ui.alert(m); };
   var config = ss.getSheetByName('Config'), payouts = ss.getSheetByName('Payouts'), reviews = ss.getSheetByName('Reviews');
   if (!config || !payouts) throw new Error('Config or Payouts tab missing.');
   var last = config.getLastRow();
   var names = last > 1 ? config.getRange(2, 1, last - 1, 1).getValues().map(function(r) { return String(r[0]).trim(); }) : [];
   var idx = names.indexOf(NAME);
-  if (idx === -1) { ui.alert(NAME + ' is not on the Config tab. Nothing removed.'); return; }
+  if (idx === -1) { tell(NAME + ' is not on the Config tab. Nothing removed.'); return; }
   var pRow = idx + 3;
   if (String(payouts.getRange(pRow, 1).getDisplayValue()).trim() !== NAME) {
-    ui.alert('Payouts row ' + pRow + ' is not ' + NAME + ' (rows out of line). Nothing removed.'); return;
+    tell('Payouts row ' + pRow + ' is not ' + NAME + ' (rows out of line). Nothing removed.'); return;
   }
   var count = 0;
   if (reviews && reviews.getLastRow() > 1) {
@@ -614,12 +623,14 @@ function removeJill20261204() {
   }
   var ledger = payouts.getRange(pRow, 8, 1, 2).getValues()[0];
   var owed = payouts.getRange(pRow, 2).getDisplayValue() + ' cash / ' + payouts.getRange(pRow, 5).getDisplayValue() + ' PTO hrs';
-  if (count || ledger.some(function(v) { return v !== '' && Number(v) !== 0; })) {
-    var ok = ui.alert('Remove ' + NAME + '?', NAME + ' has ' + count + ' review row(s); still owed: ' + owed +
-      '. Removing takes her off Summary and Payouts (her Reviews rows stay). Remove anyway?', ui.ButtonSet.YES_NO);
-    if (ok !== ui.Button.YES) return;
+  if (!force && (count || ledger.some(function(v) { return v !== '' && Number(v) !== 0; }))) {
+    var q = NAME + ' has ' + count + ' review row(s); still owed: ' + owed +
+      '. Removing takes her off Summary and Payouts (her Reviews rows stay).';
+    if (!ui) { Logger.log(q + ' NOTHING REMOVED. To remove anyway, run removeJill20261204Anyway.'); return; }
+    if (ui.alert('Remove ' + NAME + '?', q + ' Remove anyway?', ui.ButtonSet.YES_NO) !== ui.Button.YES) return;
   }
   config.getRange(idx + 2, 1).deleteCells(SpreadsheetApp.Dimension.ROWS);
   payouts.getRange(pRow, 8, 1, 2).deleteCells(SpreadsheetApp.Dimension.ROWS);
+  Logger.log(NAME + ' removed: Config row ' + (idx + 2) + ', Payouts ledger row ' + pRow + ' (' + count + ' old review rows kept).');
   refreshDropdowns();
 }
