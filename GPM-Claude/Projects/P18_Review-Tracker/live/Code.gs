@@ -67,7 +67,7 @@ var REVIEWS_ROW_CEILING = 5000;
 
 var DEFAULT_EMPLOYEES = [
   'Isaac', 'Wesley', 'John', 'Bill', 'Riley', 'Joe', 'Laura C', 'Spencer',
-  'Blake', 'Mike', 'Jill', 'Jason', 'Jody', 'Marty', 'Laura', 'Matthieu'
+  'Blake', 'Mike', 'Jason', 'Jody', 'Marty', 'Laura', 'Matthieu'
 ];
 
 var DEFAULT_PROPERTIES = [
@@ -582,5 +582,44 @@ function onOpen() {
     .addItem('Refresh Dropdowns from Config', 'refreshDropdowns')
     .addItem('Backfill / Repair Rows Now', 'backfillMissingFormulas')
     .addItem('Send Monthly Report Now (test)', 'sendMonthlyReviewReport')
+    .addItem('Remove Jill (one-time, 2026-12-04)', 'removeJill20261204')
     .addToUi();
+}
+
+/**
+ * One-time (Matt 2026-12-04): Jill is no longer on staff. Payouts H:I (the
+ * paid-out ledger) is matched to Config!A by ROW POSITION (Payouts row = Config
+ * row + 1), so her Config name and her ledger cells are deleted together,
+ * shifting only those cells up. Everyone else's totals stay lined up. Her old
+ * Reviews rows stay as history. Asks first if she has reviews or ledger values.
+ */
+function removeJill20261204() {
+  var NAME = 'Jill';
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ui = SpreadsheetApp.getUi();
+  var config = ss.getSheetByName('Config'), payouts = ss.getSheetByName('Payouts'), reviews = ss.getSheetByName('Reviews');
+  if (!config || !payouts) throw new Error('Config or Payouts tab missing.');
+  var last = config.getLastRow();
+  var names = last > 1 ? config.getRange(2, 1, last - 1, 1).getValues().map(function(r) { return String(r[0]).trim(); }) : [];
+  var idx = names.indexOf(NAME);
+  if (idx === -1) { ui.alert(NAME + ' is not on the Config tab. Nothing removed.'); return; }
+  var pRow = idx + 3;
+  if (String(payouts.getRange(pRow, 1).getDisplayValue()).trim() !== NAME) {
+    ui.alert('Payouts row ' + pRow + ' is not ' + NAME + ' (rows out of line). Nothing removed.'); return;
+  }
+  var count = 0;
+  if (reviews && reviews.getLastRow() > 1) {
+    count = reviews.getRange(2, 2, reviews.getLastRow() - 1, 1).getValues()
+      .filter(function(r) { return String(r[0]).trim() === NAME; }).length;
+  }
+  var ledger = payouts.getRange(pRow, 8, 1, 2).getValues()[0];
+  var owed = payouts.getRange(pRow, 2).getDisplayValue() + ' cash / ' + payouts.getRange(pRow, 5).getDisplayValue() + ' PTO hrs';
+  if (count || ledger.some(function(v) { return v !== '' && Number(v) !== 0; })) {
+    var ok = ui.alert('Remove ' + NAME + '?', NAME + ' has ' + count + ' review row(s); still owed: ' + owed +
+      '. Removing takes her off Summary and Payouts (her Reviews rows stay). Remove anyway?', ui.ButtonSet.YES_NO);
+    if (ok !== ui.Button.YES) return;
+  }
+  config.getRange(idx + 2, 1).deleteCells(SpreadsheetApp.Dimension.ROWS);
+  payouts.getRange(pRow, 8, 1, 2).deleteCells(SpreadsheetApp.Dimension.ROWS);
+  refreshDropdowns();
 }
