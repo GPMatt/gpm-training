@@ -550,7 +550,7 @@ function ensureMonthlyReportTrigger_() {
  * live Form's dropdowns. Run this (via the Sheet menu) any time Config changes.
  */
 function refreshDropdowns() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = (SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(LIVE_SPREADSHEET_ID));
   var config = ss.getSheetByName('Config');
   if (!config) throw new Error('No Config tab found.');
 
@@ -572,7 +572,7 @@ function refreshDropdowns() {
 }
 
 function getFormId_() {
-  var url = SpreadsheetApp.getActiveSpreadsheet().getFormUrl();
+  var url = (SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(LIVE_SPREADSHEET_ID)).getFormUrl();
   if (!url) throw new Error('This Sheet is not linked to a Form.');
   var form = FormApp.openByUrl(url);
   return form.getId();
@@ -602,7 +602,7 @@ function removeJill20261204Anyway() { removeJill_(true); }
 
 function removeJill_(force) {
   var NAME = 'Jill';
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var ss = (SpreadsheetApp.getActiveSpreadsheet() || SpreadsheetApp.openById(LIVE_SPREADSHEET_ID));
   var ui = null;
   try { ui = SpreadsheetApp.getUi(); } catch (e) { ui = null; }   // null when run from the editor
   var tell = function(m) { Logger.log(m); if (ui) ui.alert(m); };
