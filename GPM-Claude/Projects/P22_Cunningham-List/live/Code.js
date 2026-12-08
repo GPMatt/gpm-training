@@ -35,13 +35,18 @@ function testRun() {
 // ---------- 1. Export ----------
 
 // [address, pm] rows sent to Cunningham. Shared by the email export and the API.
-function buildList_() {
+// Truth rows archived in the Property Directory are left off (their row stays
+// on Truth), and so are the extra addresses that belong to them. Pass the
+// archive from fetchArchive_() to skip a second Supabase read; a failed
+// archive read throws, so a sync keeps the last good Cunningham sheet.
+function buildList_(archive) {
+  const archived = (archive || fetchArchive_()).keys;
   const seen = new Set();
   const list = [];
   readAssignments_().forEach(r => {
     if (!r.address || r.units === 0) return;   // skips the 0-unit Watson corporate row
     const k = addressKey_(r.address);
-    if (seen.has(k)) return;
+    if (seen.has(k) || archived.has(k)) return;
     seen.add(k);
     list.push([normalizeAddress_(r.address) || r.address, r.pm]);   // Address.js
   });
@@ -49,7 +54,7 @@ function buildList_() {
   const pmByKey = new Map(list.map(([addr, pm]) => [addressKey_(addr), pm]));
   CONFIG.EXTRA_ADDRESSES.forEach(([addr, parent]) => {
     const k = addressKey_(addr), pk = addressKey_(parent);
-    if (seen.has(k) || !pmByKey.has(pk)) return;
+    if (seen.has(k) || archived.has(k) || !pmByKey.has(pk)) return;   // archived parent: not in pmByKey
     seen.add(k);
     list.push([addr, pmByKey.get(pk)]);
   });
@@ -89,16 +94,17 @@ function exportList(testOnly) {
 function sendDiscrepancyReport(sent) {
   if (!sent) sent = lastSentList_();
   const sentKeys = new Map(sent.list.map(([addr, pm]) => [addressKey_(addr), { addr, pm }]));
-  const ignore = new Set(CONFIG.NOT_MANAGED.map(addressKey_));
   const extras = new Set(CONFIG.EXTRA_ADDRESSES.map(([addr]) => addressKey_(addr)));
 
-  const sb = fetchActiveProperties_();
+  // Archived in the Property Directory = not managed by us: never "missing".
+  const archive = fetchArchive_();
+  const sb = fetchManagedProperties_(archive);
   const sbKeys = new Map();
   sb.forEach(p => sbKeys.set(addressKey_(p.canonical_address), p));
 
   const missingFromList = [];   // active in AppFolio/Supabase, not on the list
   sbKeys.forEach((p, k) => {
-    if (!sentKeys.has(k) && !ignore.has(k)) missingFromList.push(p);
+    if (!sentKeys.has(k)) missingFromList.push(p);
   });
   const notInSupabase = [];     // on the list, not active in AppFolio/Supabase
   // Extra addresses aren't properties in AppFolio, so they'd always show here.
@@ -109,9 +115,9 @@ function sendDiscrepancyReport(sent) {
   const html =
     `<p>Compared the property list ${sent.label || (sent.live ? 'sent to Cunningham' : 'prepared (dry run)')} ` +
     `on ${sent.date} (${sent.list.length} properties) with the ${sb.length} active properties in Supabase ` +
-    `(AppFolio rent roll). ${CONFIG.NOT_MANAGED.length} known not-managed properties are ignored.</p>` +
+    `(AppFolio rent roll). ${archive.ids.size} properties archived in the Property Directory are ignored.</p>` +
     `<h3>In AppFolio, missing from the list (${missingFromList.length})</h3>` +
-    `<p>Add to the Truth tab with a PM, or add to NOT_MANAGED in Config.js if we don't manage it.</p>` +
+    `<p>Add to the Truth tab with a PM, or archive it in the Property Directory if we don't manage it.</p>` +
     li(missingFromList.map(p => `<li>${esc_(p.af_property_name || p.canonical_address)} ` +
       `(${esc_(p.property_type || '?')}, account ${esc_(p.af_account)})</li>`)) +
     `<h3>On the list, not active in AppFolio (${notInSupabase.length})</h3>` +
@@ -160,19 +166,51 @@ function addressKey_(addr) {
   return t[0] + ' ' + (t[i] || '');
 }
 
-function fetchActiveProperties_() {
+// GET <SUPABASE_URL>/rest/v1/<path> with the service key. Throws on non-200.
+function supabaseGet_(path) {
   const p = PropertiesService.getScriptProperties();
   // Trim stray spaces/quotes picked up when pasting into Script Properties.
   const clean = v => String(v || '').trim().replace(/^["']|["']$/g, '').replace(/\/+$/, '');
   const url = clean(p.getProperty('SUPABASE_URL')), key = clean(p.getProperty('SUPABASE_SERVICE_KEY'));
   if (!url || !key) throw new Error('Set SUPABASE_URL and SUPABASE_SERVICE_KEY in Script Properties');
-  const res = UrlFetchApp.fetch(
-    `${url}/rest/v1/dim_property?select=property_id,canonical_address,af_property_name,property_type,af_account,pm_name&active=eq.true&limit=5000`,
+  const res = UrlFetchApp.fetch(`${url}/rest/v1/${path}`,
     { headers: { apikey: key, Authorization: 'Bearer ' + key }, muteHttpExceptions: true });
-  if (res.getResponseCode() !== 200) throw new Error('Supabase ' + res.getResponseCode() + ': ' + res.getContentText());
-  const rows = JSON.parse(res.getContentText());
+  if (res.getResponseCode() !== 200) {
+    throw new Error('Supabase ' + path.split('?')[0] + ' ' + res.getResponseCode() + ': ' + res.getContentText());
+  }
+  return JSON.parse(res.getContentText());
+}
+
+function fetchActiveProperties_() {
+  const rows = supabaseGet_(
+    'dim_property?select=property_id,canonical_address,af_property_name,property_type,af_account,pm_name&active=eq.true&limit=5000');
   if (!rows.length) throw new Error('Supabase returned 0 active properties; refusing to report');
   return rows;
+}
+
+// Property ids archived in the GPM Property Directory (public.property_archive).
+// Archived properties stay active in dim_property and keep their Truth row, so
+// every reader filters them out itself. A failed read THROWS: it must never
+// look like "nothing archived".
+function fetchArchivedPropertyIds_() {
+  return new Set(supabaseGet_('property_archive?select=property_id&limit=5000').map(r => r.property_id));
+}
+
+// { ids: Set of archived property_id, keys: Set of their addressKey_ }.
+function fetchArchive_() {
+  const ids = fetchArchivedPropertyIds_();
+  const keys = new Set();
+  if (ids.size) {
+    supabaseGet_(`dim_property?select=canonical_address&property_id=in.(${[...ids].join(',')})&limit=5000`)
+      .forEach(r => { if (r.canonical_address) keys.add(addressKey_(r.canonical_address)); });
+  }
+  return { ids: ids, keys: keys };
+}
+
+// Active properties minus the archived ones: what P22 compares the list with.
+function fetchManagedProperties_(archive) {
+  const ids = (archive || fetchArchive_()).ids;
+  return fetchActiveProperties_().filter(p => !ids.has(p.property_id));
 }
 
 function lastSentList_() {

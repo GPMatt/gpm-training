@@ -19,17 +19,8 @@ const CONFIG = {
   TRIGGER_DAY: ScriptApp.WeekDay.WEDNESDAY,
   TRIGGER_HOUR: 12,
 
-  // Properties still open in AppFolio (so still active in Supabase) that GPM
-  // no longer manages. Matt confirmed 2026-10-14. Matched on house number +
-  // street name, so "884 Orlando SE" and "884 Orlando Ave SE" both hit.
-  NOT_MANAGED: [
-    '825 Orlando', '852 Orlando', '853 Orlando', '872 Orlando',
-    '875 Orlando', '883 Orlando', '884 Orlando',
-    '1205 Fulton', '1050 Michigan', '1121 Michigan', '1234 Michigan',
-    '4300 Remembrance', '558 Water',
-    '1787 Grand',          // "Green Miscellaneous" ledger catch-all
-    '3810 Algansee', '868 Kirk', '874 Kirk', '1107 Lake', '1357 Eventide'
-  ],
+  // Properties we don't manage are archived in the GPM Property Directory
+  // (Supabase public.property_archive); P22 reads that list (Matt, 2026-12-04).
 
   // Other street addresses that are part of a property on the Truth tab
   // (from the AppFolio unit directory, 2026-10-19). Tenants call in with these,

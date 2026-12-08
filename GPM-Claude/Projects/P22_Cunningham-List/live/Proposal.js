@@ -20,12 +20,14 @@ const PROPOSAL = {
 };
 
 function buildProposal_() {
-  const list = buildList_();
+  // Archived in the Property Directory = not managed: never proposed (Matt, 2026-12-04).
+  const archive = fetchArchive_();
+  const list = buildList_(archive);
   const listKeys = new Map(list.map(([addr, pm]) => [addressKey_(addr), { addr, pm }]));
-  const ignore = new Set(CONFIG.NOT_MANAGED.map(addressKey_).concat(ignoredKeys_()));
+  const ignore = new Set(ignoredKeys_());
   const extras = new Set(CONFIG.EXTRA_ADDRESSES.map(([addr]) => addressKey_(addr)));
 
-  const sb = fetchActiveProperties_();
+  const sb = fetchManagedProperties_(archive);
   const sbKeys = new Map();
   sb.forEach(p => sbKeys.set(addressKey_(p.canonical_address), p));
 
