@@ -29,25 +29,3 @@ function normalizeAddress_(addr) {
     .replace(/ NW 500$/, ' NW Ste 500');
   return `${street}, ${city}, MI ${m[2]}`;
 }
-
-// Run once from the editor: rewrites the Truth tab's Property Address column
-// in the format above, then re-syncs the Cunningham sheet. Addresses it can't
-// parse (city not in CITIES) are left as typed and logged.
-function normalizeTruthAddresses() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(CONFIG.TAB);
-  const values = sh.getDataRange().getValues();
-  const c = values[0].map(String).indexOf('Property Address');
-  if (c < 0) throw new Error('Column "Property Address" not found on ' + CONFIG.TAB);
-  let changed = 0;
-  const col = values.slice(1).map(r => {
-    const was = String(r[c]).trim();
-    if (!was) return [r[c]];
-    const now = normalizeAddress_(was);
-    if (!now) { Logger.log('Left as is (unparsed): ' + was); return [r[c]]; }
-    if (now !== was) changed++;
-    return [now];
-  });
-  sh.getRange(2, c + 1, col.length, 1).setValues(col);
-  syncPublicSheet();
-  Logger.log(changed + ' addresses reformatted; Cunningham sheet synced.');
-}

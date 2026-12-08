@@ -1,28 +1,20 @@
 // ---------- Entry points ----------
 
-// Run once from the editor: adds 2201 Oakwood (if missing) and installs the
-// Thursday trigger. Safe to re-run.
-function setup() {
-  addOakwoodRow_();
-  removeRows_(['1044 Muskegon', '1133 Dogwood']);   // no longer managed (Matt, 2026-10-14)
-  installWeeklyTrigger();
-}
-
-// Cunningham bills $99 per emailed list (2026-10-15), so the weekly run never
-// emails them; they read the live Cunningham sheet / API instead (Sync.js).
-// Matt gets a proposed update with a review-and-approve link (Proposal.js).
+// RETIRED 2026-12 (stage 3): the Wednesday proposal is gone. New properties now
+// come in through the Property Directory, which P22 reads on every sync. The
+// Wednesday trigger may still exist until Matt runs removeWeeklyTrigger();
+// until then this does nothing (no email, no Truth write).
 function weeklyRun() {
-  sendProposal_();
+  Logger.log('weeklyRun is retired: new properties come in through the Property Directory. Run removeWeeklyTrigger() once.');
 }
 
-// Run once from the editor to move the weekly email to Wednesday noon.
-function installWeeklyTrigger() {
+// Run once from the editor (Code.js) to delete the Wednesday trigger.
+function removeWeeklyTrigger() {
+  let n = 0;
   ScriptApp.getProjectTriggers()
     .filter(t => t.getHandlerFunction() === 'weeklyRun')
-    .forEach(t => ScriptApp.deleteTrigger(t));
-  ScriptApp.newTrigger('weeklyRun').timeBased()
-    .onWeekDay(CONFIG.TRIGGER_DAY).atHour(CONFIG.TRIGGER_HOUR).create();
-  Logger.log('Weekly trigger installed.');
+    .forEach(t => { ScriptApp.deleteTrigger(t); n++; });
+  Logger.log('Removed ' + n + ' weeklyRun trigger(s).');
 }
 
 // Full Thursday flow, but the list goes to REPORT_TO only. Nothing reaches
@@ -35,28 +27,34 @@ function testRun() {
 // ---------- 1. Export ----------
 
 // [address, pm] rows sent to Cunningham. Shared by the email export and the API.
-// Truth rows archived in the Property Directory are left off (their row stays
-// on Truth), and so are the extra addresses that belong to them. Pass the
-// archive from fetchArchive_() to skip a second Supabase read; a failed
-// archive read throws, so a sync keeps the last good Cunningham sheet.
+// Built from the Property Directory (Supabase), not the Truth tab: the active,
+// non-archived directory properties (same rule as the directory's
+// directoryBaseline_), PM = property_assignment.pm, plus each property's extra
+// streets (property_street) with the parent's PM. Pass the archive from
+// fetchArchive_() to skip a second Supabase read. ANY failed read throws, so a
+// sync keeps the last good Cunningham sheet; there is no fallback to Truth.
 function buildList_(archive) {
-  const archived = (archive || fetchArchive_()).keys;
+  archive = archive || fetchArchive_();
   const seen = new Set();
   const list = [];
-  readAssignments_().forEach(r => {
-    if (!r.address || r.units === 0) return;   // skips the 0-unit Watson corporate row
-    const k = addressKey_(r.address);
-    if (seen.has(k) || archived.has(k)) return;
+  // No Units=0 skip any more: every active directory property has units in the
+  // rent roll (Truth's 0-unit Watson row duplicated 318 College Ave NE, which
+  // the addressKey_ dedupe already handles).
+  const props = readDirectory_(archive);
+  props.forEach(p => {
+    const k = addressKey_(p.address);
+    if (seen.has(k)) return;
     seen.add(k);
-    list.push([normalizeAddress_(r.address) || r.address, r.pm]);   // Address.js
+    list.push([normalizeAddress_(p.address) || p.address, p.pm]);   // Address.js
   });
-  // Extra street addresses inherit the PM of the Truth row they belong to.
-  const pmByKey = new Map(list.map(([addr, pm]) => [addressKey_(addr), pm]));
-  CONFIG.EXTRA_ADDRESSES.forEach(([addr, parent]) => {
-    const k = addressKey_(addr), pk = addressKey_(parent);
-    if (seen.has(k) || archived.has(k) || !pmByKey.has(pk)) return;   // archived parent: not in pmByKey
-    seen.add(k);
-    list.push([addr, pmByKey.get(pk)]);
+  // Extra street addresses inherit the PM of the property they belong to.
+  props.forEach(p => {
+    p.streets.forEach(street => {
+      const k = addressKey_(street);
+      if (seen.has(k) || archive.keys.has(k)) return;
+      seen.add(k);
+      list.push([street, p.pm]);
+    });
   });
   return list;
 }
@@ -94,10 +92,12 @@ function exportList(testOnly) {
 function sendDiscrepancyReport(sent) {
   if (!sent) sent = lastSentList_();
   const sentKeys = new Map(sent.list.map(([addr, pm]) => [addressKey_(addr), { addr, pm }]));
-  const extras = new Set(CONFIG.EXTRA_ADDRESSES.map(([addr]) => addressKey_(addr)));
 
   // Archived in the Property Directory = not managed by us: never "missing".
   const archive = fetchArchive_();
+  const dir = readDirectory_(archive);
+  const extras = new Set();   // extra streets (property_street) aren't AppFolio properties
+  dir.forEach(p => p.streets.forEach(st => extras.add(addressKey_(st))));
   const sb = fetchManagedProperties_(archive);
   const sbKeys = new Map();
   sb.forEach(p => sbKeys.set(addressKey_(p.canonical_address), p));
@@ -117,11 +117,11 @@ function sendDiscrepancyReport(sent) {
     `on ${sent.date} (${sent.list.length} properties) with the ${sb.length} active properties in Supabase ` +
     `(AppFolio rent roll). ${archive.ids.size} properties archived in the Property Directory are ignored.</p>` +
     `<h3>In AppFolio, missing from the list (${missingFromList.length})</h3>` +
-    `<p>Add to the Truth tab with a PM, or archive it in the Property Directory if we don't manage it.</p>` +
+    `<p>Check it in the Property Directory: it needs a PM and a distinct address, or archive it there if we don't manage it.</p>` +
     li(missingFromList.map(p => `<li>${esc_(p.af_property_name || p.canonical_address)} ` +
       `(${esc_(p.property_type || '?')}, account ${esc_(p.af_account)})</li>`)) +
     `<h3>On the list, not active in AppFolio (${notInSupabase.length})</h3>` +
-    `<p>Probably no longer managed. Remove from the Truth tab.</p>` +
+    `<p>Probably no longer managed. Archive it in the Property Directory.</p>` +
     li(notInSupabase.map(v => `<li>${esc_(v.addr)} (${esc_(v.pm)})</li>`));
 
   MailApp.sendEmail({
@@ -132,23 +132,6 @@ function sendDiscrepancyReport(sent) {
 }
 
 // ---------- Helpers ----------
-
-function readAssignments_() {
-  const values = SpreadsheetApp.getActive().getSheetByName(CONFIG.TAB).getDataRange().getValues();
-  const h = values[0].map(String);
-  const col = name => {
-    const i = h.indexOf(name);
-    if (i < 0) throw new Error(`Column "${name}" not found on ${CONFIG.TAB}`);
-    return i;
-  };
-  const cName = col('Property Name'), cAddr = col('Property Address'), cUnits = col('Units'), cPm = col('PM');
-  return values.slice(1).map(r => ({
-    name: String(r[cName]).trim(),
-    address: String(r[cAddr]).trim(),
-    units: r[cUnits] === '' ? null : Number(r[cUnits]),
-    pm: String(r[cPm]).trim(),
-  }));
-}
 
 // House number + first street word, ignoring punctuation and a leading
 // direction: "2201 Oakwood Ave NE, Grand Rapids" -> "2201 OAKWOOD",
@@ -179,6 +162,29 @@ function supabaseGet_(path) {
     throw new Error('Supabase ' + path.split('?')[0] + ' ' + res.getResponseCode() + ': ' + res.getContentText());
   }
   return JSON.parse(res.getContentText());
+}
+
+// The Property Directory's active, non-archived properties (same rule as the
+// directory's directoryBaseline_: dim_property active, not in property_archive),
+// as [{ id, address, pm, streets: [extra street addresses] }].
+// PM = property_assignment.pm (the directory's PM), falling back to the AppFolio
+// pm_name the way the directory page does. Extra streets = property_street.
+// Every read throws on failure (property_street missing included).
+function readDirectory_(archive) {
+  const ids = (archive || fetchArchive_()).ids;
+  const props = fetchActiveProperties_();
+  const pmById = {};
+  supabaseGet_('property_assignment?select=property_id,pm&limit=5000').forEach(r => { pmById[r.property_id] = r.pm; });
+  const streetsById = {};
+  supabaseGet_('property_street?select=property_id,street&limit=5000').forEach(r => {
+    (streetsById[r.property_id] = streetsById[r.property_id] || []).push(String(r.street).trim());
+  });
+  return props.filter(p => !ids.has(p.property_id)).map(p => ({
+    id: p.property_id,
+    address: propertyAddress_(p),   // Proposal.js: full "street, city, MI zip"
+    pm: String(pmById[p.property_id] || p.pm_name || '').trim(),
+    streets: (streetsById[p.property_id] || []).map(st => normalizeAddress_(st) || st),
+  }));
 }
 
 function fetchActiveProperties_() {
@@ -231,84 +237,6 @@ function lastSentList_() {
 function exportFolder_() {
   const it = DriveApp.getFoldersByName(CONFIG.EXPORT_FOLDER_NAME);
   return it.hasNext() ? it.next() : DriveApp.createFolder(CONFIG.EXPORT_FOLDER_NAME);
-}
-
-function addOakwoodRow_() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(CONFIG.TAB);
-  const exists = readAssignments_().some(r => addressKey_(r.address) === '2201 OAKWOOD');
-  if (exists) { Logger.log('2201 Oakwood already on the sheet.'); return; }
-  // Tech left blank on purpose: not assigned yet.
-  sh.appendRow(['Oakwood Ave - Joy Smith', '2201 Oakwood Ave NE Grand Rapids, MI 49505',
-                1, 'Mike Green', '', 'Single-Family', 'Joy Smith']);
-  Logger.log('Added 2201 Oakwood Ave NE.');
-}
-
-// Run once from the editor: adds Christie (in AppFolio 11, missing from Truth;
-// PM Mike per Matt 2026-10-19). Its other 5 addresses come from EXTRA_ADDRESSES.
-function addChristieRow() {
-  const sh = SpreadsheetApp.getActive().getSheetByName(CONFIG.TAB);
-  const exists = readAssignments_().some(r => addressKey_(r.address) === '5924 CHRISTIE');
-  if (exists) { Logger.log('Christie already on the sheet.'); return; }
-  // Tech, type and owner left blank: not known yet.
-  sh.appendRow(['Christie', '5924 Christie Ave SE, Kentwood, MI 49508', 6, 'Mike Green', '', '', '']);
-  syncPublicSheet();
-  Logger.log('Added 5924 Christie Ave SE and synced the Cunningham sheet.');
-}
-
-// Run once from the editor: removes 36 34th St SE (Jody). The owner sold it,
-// the tenant moved out 9/30, and it's been inactive in AppFolio since 10/21
-// (Matt, 2026-11-05). Then re-syncs the Cunningham sheet.
-function remove34thRow() {
-  removeRows_(['36 34th']);
-  syncPublicSheet();
-  Logger.log('Cunningham sheet synced.');
-}
-
-// Run once from the editor: removes the 6 Truth rows that are inactive in
-// AppFolio 11 / Supabase (Matt, 2026-11-18). 717 5th's extra address (719 5th)
-// drops with it. Then re-syncs the Cunningham sheet.
-function removeInactive20261118() {
-  removeRows_(['36 34th', '717 5th', '2159 Galewood', '4860 Pinedell', '4877 River', '4890 Pinedell']);
-  syncPublicSheet();
-  Logger.log('Cunningham sheet synced.');
-}
-
-// Run once from the editor: 65 Monroe Center goes from Blake to Laura Porter
-// (Matt, 2026-11-18). Then re-syncs the Cunningham sheet.
-function assignMonroeToLaura() {
-  setPm_('65 Monroe', 'Laura Porter');
-  syncPublicSheet();
-  Logger.log('Cunningham sheet synced.');
-}
-
-// Sets the PM on every Truth row whose address matches the key.
-function setPm_(address, pm) {
-  const sh = SpreadsheetApp.getActive().getSheetByName(CONFIG.TAB);
-  const c = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String).indexOf('PM');
-  if (c < 0) throw new Error('Column "PM" not found on ' + CONFIG.TAB);
-  const k = addressKey_(address);
-  let n = 0;
-  readAssignments_().forEach((r, i) => {
-    if (addressKey_(r.address) !== k) return;
-    sh.getRange(i + 2, c + 1).setValue(pm);
-    n++;
-    Logger.log(r.address + ': ' + r.pm + ' -> ' + pm);
-  });
-  if (!n) throw new Error('No Truth row matches ' + address);
-}
-
-// Deletes Truth rows whose address matches one of the given keys.
-// Bottom-up so earlier row numbers stay valid.
-function removeRows_(addresses) {
-  const sh = SpreadsheetApp.getActive().getSheetByName(CONFIG.TAB);
-  const targets = new Set(addresses.map(addressKey_));
-  const rows = readAssignments_();
-  for (let i = rows.length - 1; i >= 0; i--) {
-    if (targets.has(addressKey_(rows[i].address))) {
-      sh.deleteRow(i + 2);
-      Logger.log('Removed ' + rows[i].address);
-    }
-  }
 }
 
 function csvCell_(v) {

@@ -1,16 +1,17 @@
 // Cunningham-facing sheet: a separate spreadsheet with two tabs.
-//   Properties  - address + PM, overwritten from the Truth tab by this script
-//                 (values only, no IMPORTRANGE). Edit the Truth tab, not this.
+//   Properties  - address + PM, overwritten from the Property Directory by this
+//                 script (values only, no IMPORTRANGE). Edit the directory, not this.
 //   PM Contacts - typed by hand; the sync never touches it.
-// Synced on every Truth edit (installable trigger) and hourly as a backstop.
-// If the Truth tab is unreadable the sync throws and the last good copy stays.
+// Synced hourly (directory changes show up within the hour; the old Truth-edit
+// trigger is kept but the Truth tab is only a mirror now).
+// If Supabase / the directory is unreadable the sync throws and the last good copy stays.
 
 const PUBLIC = {
   NAME: 'GPM Property List - Cunningham',
   PROPS_TAB: 'Properties',
   CONTACTS_TAB: 'PM Contacts',
   CONTACT_HEADERS: ['Name', 'Role', 'Email'],
-  EXTRA_CONTACTS: [],   // contacts beyond the PMs on Truth (Jason Holmes is already a PM there)
+  EXTRA_CONTACTS: [],   // contacts beyond the PMs in the directory (Jason Holmes is already a PM)
 };
 
 // Run once from the editor. Creates the sheet (if not already made), installs
@@ -25,7 +26,7 @@ function setupPublicSheet() {
     file.moveTo(exportFolder_());
 
     const propsTab = ss.getSheets()[0].setName(PUBLIC.PROPS_TAB);
-    propsTab.protect().setDescription('Auto-filled from the Truth tab').setWarningOnly(true);
+    propsTab.protect().setDescription('Auto-filled from the Property Directory').setWarningOnly(true);
 
     const contacts = ss.insertSheet(PUBLIC.CONTACTS_TAB);
     const pms = [...new Set(buildList_().map(r => r[1]).filter(Boolean))];
@@ -59,7 +60,7 @@ function syncPublicSheet() {
     const ss = publicSheet_();
     if (!ss) throw new Error('No PUBLIC_SHEET_ID; run setupPublicSheet first');
     const list = buildList_();
-    if (!list.length) throw new Error('Truth tab produced 0 properties; leaving the Cunningham sheet as is');
+    if (!list.length) throw new Error('Property Directory produced 0 properties; leaving the Cunningham sheet as is');
     // Same A-Z order as the API, house numbers in numeric order.
     list.sort((a, b) => String(a[0]).localeCompare(String(b[0]), undefined, { numeric: true, sensitivity: 'base' }));
 
