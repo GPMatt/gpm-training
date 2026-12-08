@@ -134,12 +134,31 @@ function apiTickler() {
   return rows;
 }
 
+/**
+ * Property picker list for NEW turns / scope edits. 2026-12-08: archived properties (a row in public.property_archive,
+ * set from the Property Directory app; they stay active=true in dim_property) are left out, matched on property_id.
+ * Existing turns at an archived property are untouched: they carry their own property_id + property_label.
+ * Cache: 'props_v2' for 1 hour so a newly archived property drops out the same day (the Directory app cannot clear
+ * this script's cache). If the archive read fails the full list is still returned (the turn app stays usable), the
+ * failure is logged with console.error, and that unfiltered list is NOT cached so the next call retries.
+ */
+var PROPS_CACHE_KEY = 'props_v2', PROPS_CACHE_SECONDS = 3600;
 function apiProperties() {
   var cache = CacheService.getScriptCache();
-  var hit = cache.get('props_v1');
+  var hit = cache.get(PROPS_CACHE_KEY);
   if (hit) return JSON.parse(hit);
   var rows = sb_('get', 'dim_property?active=eq.true&select=property_id,canonical_address,af_property_name,af_account,property_type&order=canonical_address.asc');
-  try { cache.put('props_v1', JSON.stringify(rows), 21600); } catch (e) { /* too big for cache: fine */ }
+  var archived;
+  try {
+    archived = {};
+    sb_('get', 'property_archive?select=property_id').forEach(function (r) { archived[r.property_id] = true; });
+  } catch (e) {
+    console.error('apiProperties: property_archive read FAILED, archived properties are NOT filtered out of the picker ' +
+      '(not cached, retried on the next call): ' + (e && e.message || e));
+    return rows;
+  }
+  rows = rows.filter(function (p) { return !archived[p.property_id]; });
+  try { cache.put(PROPS_CACHE_KEY, JSON.stringify(rows), PROPS_CACHE_SECONDS); } catch (e) { /* too big for cache: fine */ }
   return rows;
 }
 
