@@ -53,12 +53,13 @@ function makeEnv(opts) {
       const pathQ = url.replace('https://x.supabase.co/rest/v1/', '');
       if (pathQ.startsWith('property_archive?')) {
         if (opts.archiveStatus && opts.archiveStatus !== 200) return resp(opts.archiveStatus, { message: 'boom' });
-        assert.strictEqual(pathQ, 'property_archive?select=property_id&limit=5000');
-        return resp(200, archived.map(id => ({ property_id: id })));
-      }
-      if (pathQ.startsWith('dim_property?select=canonical_address&property_id=in.(')) {
-        const ids = pathQ.match(/in\.\(([^)]*)\)/)[1].split(',');
-        return resp(200, DIM.filter(r => ids.includes(r.property_id)).map(r => ({ canonical_address: r.canonical_address })));
+        assert.strictEqual(pathQ, 'property_archive?select=property_id,dim_property(canonical_address,af_property_name)&limit=5000');
+        const dim = (opts.dim || DIM).concat(opts.archiveOnlyDim || []);
+        return resp(200, archived.map(id => {
+          const d = dim.find(r => r.property_id === id);
+          return { property_id: id,
+            dim_property: d ? { canonical_address: d.canonical_address, af_property_name: d.af_property_name } : null };
+        }));
       }
       if (pathQ.startsWith('dim_property?select=property_id,canonical_address,af_property_name')) {
         return resp(200, opts.dim || DIM);
@@ -74,7 +75,7 @@ function makeEnv(opts) {
   vm.createContext(ctx);
   const src = FILES.map(f => fs.readFileSync(path.join(LIVE, f), 'utf8')).join('\n;\n');
   // const/function declarations stay script-scoped; expose what the tests need.
-  vm.runInContext(src + '\n;this.__t = { buildList_, buildProposal_, sendDiscrepancyReport, fetchArchivedPropertyIds_, fetchArchive_, fetchManagedProperties_, CONFIG };', ctx);
+  vm.runInContext(src + '\n;this.__t = { buildList_, buildProposal_, sendDiscrepancyReport, fetchArchive_, fetchManagedProperties_, CONFIG };', ctx);
   return Object.assign(ctx.__t, { calls, mails });
 }
 
@@ -89,7 +90,7 @@ test('NOT_MANAGED is gone from CONFIG', () => {
 test('archive read failure throws (never "nothing archived")', () => {
   for (const code of [401, 404, 500]) {
     const t = makeEnv({ archiveStatus: code });
-    assert.throws(() => t.fetchArchivedPropertyIds_(), /property_archive/);
+    assert.throws(() => t.fetchArchive_(), /property_archive/);
     assert.throws(() => t.buildList_(), /property_archive/);
     assert.throws(() => t.buildProposal_(), /property_archive/);
     assert.throws(() => t.sendDiscrepancyReport({ list: [['9 Union Ave NE, Grand Rapids, MI 49503', 'B']], date: 'd', live: true }), /property_archive/);
@@ -161,6 +162,38 @@ test('discrepancy report never flags an archived property as missing', () => {
   assert.ok(html.includes('archive it in the Property Directory'));
   assert.ok(!html.includes('NOT_MANAGED'));
   assert.ok(t.mails[0].subject.includes('1 discrepancy'));
+});
+
+test('60 archived ids: one fixed-length request, URL under the 2 KB GAS cap', () => {
+  const many = [];
+  for (let i = 0; i < 60; i++) {
+    many.push({ property_id: '00000000-0000-4000-8000-' + String(i).padStart(12, '0'),
+      canonical_address: (5000 + i) + ' Archive St SE', af_property_name: 'Arch ' + i, property_type: 'SF', af_account: '11', pm_name: null });
+  }
+  const t = makeEnv({ archived: many.map(r => r.property_id).concat('p-lm'), archiveOnlyDim: many });
+  const a = t.fetchArchive_();
+  assert.strictEqual(a.ids.size, 61);
+  assert.strictEqual(a.keys.size, 61);
+  assert.ok(a.keys.has('5059 ARCHIVE') && a.keys.has('O680 LAKE'));
+  const archiveCalls = t.calls.filter(u => u.includes('property_archive') || u.includes('property_id=in.'));
+  assert.strictEqual(archiveCalls.length, 1);
+  assert.ok(archiveCalls[0].length < 2000, archiveCalls[0].length);
+  // And the list still drops the archived Truth row + its extras.
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(t.buildList_().map(r => r[0]))), [
+    '9 Union Ave NE, Grand Rapids, MI 49503', '2201 Oakwood Ave NE, Grand Rapids, MI 49505']);
+});
+
+test('archive keys also come from the address in af_property_name', () => {
+  // canonical_address spelled oddly; the AppFolio name carries the Truth spelling.
+  const odd = { property_id: 'p-odd', canonical_address: '2201-2203 Oak Wood Ave NE',
+    af_property_name: 'Oakwood - 2201 Oakwood Ave NE Grand Rapids, MI 49505' };
+  const t = makeEnv({ archived: ['p-odd'], archiveOnlyDim: [odd] });
+  const keys = [...t.fetchArchive_().keys].sort();
+  assert.deepStrictEqual(keys, ['2201 OAK', '2201 OAKWOOD']);
+  assert.ok(!t.buildList_().some(r => r[0].startsWith('2201 Oakwood')));
+  // A name with no parsable address falls back to canonical_address only.
+  const t2 = makeEnv({ archived: ['x'], archiveOnlyDim: [{ property_id: 'x', canonical_address: '1787 Grand Ridge Court', af_property_name: 'Green Miscellaneous' }] });
+  assert.deepStrictEqual([...t2.fetchArchive_().keys], ['1787 GRAND']);
 });
 
 let failed = 0;

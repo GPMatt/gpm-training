@@ -188,22 +188,28 @@ function fetchActiveProperties_() {
   return rows;
 }
 
-// Property ids archived in the GPM Property Directory (public.property_archive).
+// Properties archived in the GPM Property Directory (public.property_archive).
 // Archived properties stay active in dim_property and keep their Truth row, so
 // every reader filters them out itself. A failed read THROWS: it must never
 // look like "nothing archived".
-function fetchArchivedPropertyIds_() {
-  return new Set(supabaseGet_('property_archive?select=property_id&limit=5000').map(r => r.property_id));
-}
-
 // { ids: Set of archived property_id, keys: Set of their addressKey_ }.
+// One embedded-resource call (FK property_archive -> dim_property), so the URL
+// stays the same length however many are archived (GAS caps URLs at ~2 KB).
+// Keys come from canonical_address AND the address in af_property_name
+// (propertyAddress_, Proposal.js), to catch either spelling on Truth.
 function fetchArchive_() {
-  const ids = fetchArchivedPropertyIds_();
-  const keys = new Set();
-  if (ids.size) {
-    supabaseGet_(`dim_property?select=canonical_address&property_id=in.(${[...ids].join(',')})&limit=5000`)
-      .forEach(r => { if (r.canonical_address) keys.add(addressKey_(r.canonical_address)); });
-  }
+  const rows = supabaseGet_(
+    'property_archive?select=property_id,dim_property(canonical_address,af_property_name)&limit=5000');
+  const ids = new Set(), keys = new Set();
+  rows.forEach(r => {
+    ids.add(r.property_id);
+    const d = r.dim_property;
+    if (!d) return;
+    if (d.canonical_address) keys.add(addressKey_(d.canonical_address));
+    const named = d.af_property_name && propertyAddress_(d);   // falls back to canonical_address
+    if (named) keys.add(addressKey_(named));
+  });
+  keys.delete('');
   return { ids: ids, keys: keys };
 }
 
