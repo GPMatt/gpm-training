@@ -2278,7 +2278,11 @@ tr.miss td{background:var(--red-soft)}
   function openFromLink() {
     if (!(window.google && google.script && google.script.url)) return;
     google.script.url.getLocation(function (loc) {
-      var p = (loc && loc.parameter) || {}, id = p.turn;
+      // Read the raw query too, decoded up to 2x: a Gmail-wrapped link can arrive as turn%3D<id>%26tab%3Dscope (P22 lesson).
+      var p = (loc && loc.parameter) || {}, raw = String((loc && loc.queryString) || '');
+      for (var k = 0; k < 2; k++) { try { raw = decodeURIComponent(raw); } catch (e) { break; } }
+      var m = /turn=([0-9a-f-]{36})/i.exec(raw), id = m ? m[1].toLowerCase() : p.turn;
+      var tm = /tab=([a-z]+)/i.exec(raw); if (tm && !p.tab) p.tab = tm[1];
       if (!id) return;
       if (!turnById(id)) { toast('That turn is closed or archived, so it is not in the list.', true); return; }
       var tab = ['schedule', 'scope', 'techprep', 'moveout'].indexOf(p.tab) !== -1 ? p.tab : 'scope';
