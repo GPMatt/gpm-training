@@ -7,14 +7,15 @@ html = html.replace(/<\?!= include\('(\w+)'\) \?>/g, (_, f) => fs.readFileSync(p
 const mock = `<script>
 (function(){
   var props = [
-    {property_id:'11111111-1111-1111-1111-111111111111', canonical_address:'547 Cherry St SE', af_account:'11'},
+    {property_id:'11111111-1111-1111-1111-111111111111', canonical_address:'547 Cherry St SE', af_property_name:'Cherry Commons - 547 Cherry St SE', af_account:'11'},
     {property_id:'22222222-2222-2222-2222-222222222222', canonical_address:'1414 Plainfield Ave NE', af_account:'11'},
     {property_id:'33333333-3333-3333-3333-333333333333', canonical_address:'2935 Oak Valley Ave SW', af_account:'OAK'},
-    {property_id:'44444444-4444-4444-4444-444444444444', canonical_address:'90 Wealthy St SE', af_account:'11'},
-    {property_id:'55555555-5555-5555-5555-555555555555', canonical_address:'600 Lyon St NE', af_account:'11'}];
+    {property_id:'44444444-4444-4444-4444-444444444444', canonical_address:'90 Wealthy St SE', af_property_name:'Wealthy Lofts', af_account:'11'},
+    {property_id:'55555555-5555-5555-5555-555555555555', canonical_address:'600 Lyon St NE', af_account:'11'},
+    {property_id:'66666666-6666-6666-6666-666666666666', canonical_address:'2869 Knapp St NE', af_property_name:'Crushed Grape', af_account:'11'}];
   var units = {'11111111-1111-1111-1111-111111111111':[{unit_id:'aaaaaaaa-0000-0000-0000-000000000001',unit_label_af:'4B'},{unit_id:'aaaaaaaa-0000-0000-0000-000000000002',unit_label_af:'5A'}],
     '22222222-2222-2222-2222-222222222222':[], '33333333-3333-3333-3333-333333333333':[{unit_id:'aaaaaaaa-0000-0000-0000-000000000003',unit_label_af:'204'}],
-    '44444444-4444-4444-4444-444444444444':[], '55555555-5555-5555-5555-555555555555':[]};
+    '44444444-4444-4444-4444-444444444444':[], '55555555-5555-5555-5555-555555555555':[], '66666666-6666-6666-6666-666666666666':[]};
   // Reset the fake data: open the preview with ?reset . Fail the email stubs: localStorage.mockEmailFail = '1'.
   if (/[?&]reset/.test(location.search)) { localStorage.removeItem('mockTurns'); Object.keys(localStorage).forEach(function(k){ if(k.indexOf('p03timer:')===0) localStorage.removeItem(k); }); }
   if (/[?&]reset/.test(location.search)) localStorage.removeItem('mockSettings');

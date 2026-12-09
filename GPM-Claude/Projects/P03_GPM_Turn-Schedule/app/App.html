@@ -1,4 +1,15 @@
 <style>
+/* 2026-12-09 property picker match list (replaces <datalist>) */
+.pp{position:relative}
+.pp input{width:100%}
+.pp-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;background:#fff;border:1px solid var(--line-2);border-radius:10px;box-shadow:0 8px 24px rgba(31,42,34,.16);max-height:min(60vh,420px);overflow-y:auto;-webkit-overflow-scrolling:touch}
+.pp-list[hidden]{display:none}
+.pp-row{display:flex;flex-direction:column;justify-content:center;gap:1px;width:100%;min-height:44px;padding:8px 12px;border:0;border-bottom:1px solid var(--cream-2);background:none;text-align:left;font:inherit;font-size:15px;color:var(--ink);cursor:pointer;-webkit-tap-highlight-color:rgba(45,99,71,.15)}
+.pp-row:last-child{border-bottom:0}
+.pp-row:hover,.pp-row:focus{background:var(--cream)}
+.pp-row b{font-weight:600}
+.pp-row small{font-size:13px;color:var(--muted)}
+.pp-msg{padding:12px;font-size:14px;color:var(--muted)}
 /* 2026-11-09 additions (timer, per-line charge/note, move-out changes, conflicted schedule) */
 .muted{color:var(--muted);font-size:13px}
 .form-foot{flex-wrap:wrap}
@@ -1143,9 +1154,12 @@ tr.miss td{background:var(--red-soft)}
       case 'checkbox':
         return '<div class="' + cls + '"><label class="cb"><input type="checkbox" ' + dp + (v ? ' checked' : '') + '>' + esc(f.label) + (f.required ? ' <b class="req">*</b>' : '') + '</label></div>';
       case 'property':
-        var plist = S.props || [];
-        return '<label class="' + cls + '">' + lab(f) + '<input list="proplist" ' + dp + ' value="' + esc(v && v.label || '') + '" placeholder="' + (S.props ? 'Start typing an address' : 'Loading properties…') + '">' +
-          '<datalist id="proplist">' + plist.map(function (p) { return '<option value="' + esc(propLabel(p)) + '">'; }).join('') + '</datalist></label>';
+        // 2026-12-09: app-drawn match list instead of <datalist> (iPad Safari's datalist was flaky). DIVs, not a <label>,
+        // so tapping a row does not refocus the input.
+        return '<div class="' + cls + '">' + lab(f) + '<div class="pp"><input type="text" ' + dp + ' value="' + esc(v && v.label || '') + '"' +
+          ' autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="' + esc(f.label) + '"' +
+          ' placeholder="' + (S.props ? 'Type an address or property name' : 'Loading properties…') + '">' +
+          '<div id="pp-list" class="pp-list" hidden></div></div></div>';
       case 'unit':
         var pid = d.property && d.property.id;
         var units = pid ? S.units[pid] : null;
@@ -1667,9 +1681,72 @@ tr.miss td{background:var(--red-soft)}
   }
   function propMatch(x, val) { return propLabel(x) === val || (x.canonical_address + (x.af_account && x.af_account !== '11' ? ' (' + x.af_account + ')' : '')) === val; }
 
+  // ---------- property picker (app-drawn list) ----------
+  function propKey(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+  /** Every typed word appears somewhere in address + AppFolio name, any order. Label-starts-with-query first. */
+  function propSearch(q) {
+    var qk = propKey(q), words = qk ? qk.split(' ') : [];
+    if (!words.length) return [];
+    return (S.props || []).map(function (p, i) {
+      var hay = propKey(p.canonical_address + ' ' + (p.af_property_name || '') + (p.af_account && p.af_account !== '11' ? ' ' + p.af_account : ''));
+      return words.every(function (w) { return hay.indexOf(w) !== -1; }) ? { p: p, i: i, pre: propKey(propLabel(p)).indexOf(qk) === 0 ? 0 : 1 } : null;
+    }).filter(Boolean).sort(function (a, b) { return a.pre - b.pre || a.i - b.i; }).map(function (h) { return h.p; });
+  }
+  /** On change: an exact label/address, or the one property the word search finds. */
+  function propFind(val) {
+    var p = (S.props || []).filter(function (x) { return propMatch(x, val); })[0];
+    if (p) return p;
+    var h = propSearch(val);
+    return h.length === 1 ? h[0] : null;
+  }
+  function pickProperty(d, p, typed) {
+    d.property = p ? { id: p.property_id, label: p.canonical_address } : { id: null, label: typed || '' };
+    d.unit = null;
+    if (p) d.walk_type = walkFor(p.canonical_address);
+    fillFromTickler(d); // houses: one unit in the tickler, so the property is enough
+  }
+  var PP_MAX = 8, ppSeq = 0, ppQuiet = false;
+  function ppBox() { return document.getElementById('pp-list'); }
+  function ppHide() { var b = ppBox(); if (b) { b.hidden = true; b.innerHTML = ''; } }
+  function ppShow(inp) {
+    var b = ppBox(); if (!b) return;
+    var q = inp.value;
+    if (!propKey(q)) { ppHide(); return; }
+    var h;
+    if (!S.props) h = '<div class="pp-msg">Loading properties…</div>';
+    else {
+      var hits = propSearch(q);
+      h = !hits.length ? '<div class="pp-msg">No property matches “' + esc(q.trim()) + '”</div>' :
+        hits.slice(0, PP_MAX).map(function (p) {
+          var n = propNick(p), acct = p.af_account && p.af_account !== '11' ? ' (' + p.af_account + ')' : '';
+          return '<button type="button" class="pp-row" data-pp="' + esc(p.property_id) + '"><b>' + esc(p.canonical_address + acct) + '</b>' +
+            (n ? '<small>' + esc(n) + '</small>' : '') + '</button>';
+        }).join('') + (hits.length > PP_MAX ? '<div class="pp-msg">' + (hits.length - PP_MAX) + ' more, keep typing</div>' : '');
+    }
+    b.innerHTML = h; b.hidden = false;
+  }
+  function ppChoose(id) {
+    var d = S.form, p = (S.props || []).filter(function (x) { return String(x.property_id) === String(id); })[0];
+    if (!d || !p) return;
+    ppSeq++; // cancels a pending blur re-render
+    var inp = document.querySelector('[data-fp="property"]');
+    if (inp) { inp.value = p.canonical_address; ppQuiet = true; try { inp.blur(); } finally { ppQuiet = false; } } // blur = keyboard down
+    ppHide();
+    pickProperty(d, p);
+    markDirty();
+    render();
+  }
+
   function loadProps() {
     if (S.props) return;
-    call('apiProperties').then(function (rows) { S.props = rows; if (S.view === 'new' || S.tab === 'scope') render(); }, function (e) { toast('Could not load properties: ' + e.message, true); });
+    call('apiProperties').then(function (rows) {
+      S.props = rows;
+      if (!(S.view === 'new' || S.tab === 'scope')) return;
+      var a = document.activeElement, typed = a && a.dataset && a.dataset.fp === 'property' ? a.value : null;
+      render();
+      var inp = typed != null && document.querySelector('[data-fp="property"]');
+      if (inp) { inp.value = typed; ppShow(inp); } // typed before the list arrived: keep it and show matches
+    }, function (e) { toast('Could not load properties: ' + e.message, true); });
   }
 
   var unitLoading = {};
@@ -1701,11 +1778,14 @@ tr.miss td{background:var(--red-soft)}
       var id = el.dataset.fp, val = el.type === 'checkbox' ? el.checked : el.value;
       if ((id === 'bedrooms' || id === 'bathrooms') && cutRooms(d, id, val)) { render(); return; } // asks first, never drops answers silently
       if (id === 'property') {
-        var p = (S.props || []).filter(function (x) { return propMatch(x, val); })[0];
-        d.property = p ? { id: p.property_id, label: p.canonical_address } : { id: null, label: val };
-        d.unit = null;
-        if (p) d.walk_type = walkFor(p.canonical_address);
-        fillFromTickler(d); // houses: one unit in the tickler, so the property is enough
+        if (ppQuiet) return; // ppChoose is blurring the input; it does the pick itself
+        var p = propFind(val);
+        pickProperty(d, p, val);
+        markDirty();
+        // iOS fires blur→change before the tap on a list row lands; re-rendering now would wipe the row. Wait a beat,
+        // and skip it if a row was picked meanwhile.
+        if (!p && ppBox() && !ppBox().hidden) { var seq = ++ppSeq; setTimeout(function () { if (seq === ppSeq) render(); }, 300); return; }
+        ppSeq++;
         rerender = true;
       } else if (id === 'unit') {
         var units = S.units[d.property && d.property.id] || [];
@@ -2039,6 +2119,8 @@ tr.miss td{background:var(--red-soft)}
 
   // ---------- events ----------
   document.addEventListener('click', function (e) {
+    var ppr = e.target.closest('[data-pp]');
+    if (ppr) { ppChoose(ppr.dataset.pp); return; }
     // checklist room summary tap: record the state it is about to switch to (the toggle event alone was not enough in the GAS iframe)
     var sm = e.target.closest('summary'), smd = sm && sm.parentNode;
     if (smd && smd.dataset && smd.dataset.roomId) { S.roomOpen[smd.dataset.roomId] = !smd.open; return; }
@@ -2265,10 +2347,14 @@ tr.miss td{background:var(--red-soft)}
   });
   document.addEventListener('input', function (e) {
     var el = e.target;
+    if (el.dataset.fp === 'property') ppShow(el);
     if (el.dataset.mc && el.dataset.col === 'hours') { formChange(el); return; } // live preview while typing hours
     if (el.dataset.dmg) { formChange(el); return; } // keep the text even if a tap re-renders before blur
     if (el.dataset.fp || el.dataset.list || el.dataset.cin || el.dataset.rnote || el.dataset.mc || (el.dataset.trade && el.dataset.tf === 'note')) markDirty();
   });
+  // property list: keep focus in the input while a row is pressed; a tap anywhere else closes the list
+  document.addEventListener('mousedown', function (e) { if (e.target.closest && e.target.closest('.pp-row')) e.preventDefault(); });
+  document.addEventListener(window.PointerEvent ? 'pointerdown' : 'touchstart', function (e) { if (!(e.target.closest && e.target.closest('.pp'))) ppHide(); }, true);
   // <details> toggle does not bubble: capture it to remember each checklist room's open/closed state
   document.addEventListener('toggle', function (e) { var r = e.target && e.target.dataset && e.target.dataset.roomId; if (r) S.roomOpen[r] = e.target.open; }, true);
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
