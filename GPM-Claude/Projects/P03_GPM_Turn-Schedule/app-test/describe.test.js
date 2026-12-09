@@ -598,8 +598,8 @@ t('(11/11) Eastpointe measure day becomes its own calendar event', () => {
 t('(12/09) email link opens the turn on its Scope tab; no/odd id = plain app link', () => {
   const id = 'abcdef12-3456-4789-8abc-def012345678';
   const m = plain(D.buildScheduleMail({ id, property_label: '547 Cherry St SE', unit_label: '6C' }, 'x', ''));
-  assert.ok(m.text.endsWith('\n\nOpen this turn (scope): https://gpmatt.github.io/gpm-turns/?turn=' + id + '&tab=scope'), m.text);
-  assert.ok(m.html.includes('<a href="https://gpmatt.github.io/gpm-turns/?turn=' + id + '&amp;tab=scope">'), m.html);
+  assert.ok(m.text.endsWith('\n\nOpen this turn (scope): ' + D.LINK_URL + '?turn=' + id + '&tab=scope'), m.text);
+  assert.ok(m.html.includes('<a href="' + D.LINK_URL + '?turn=' + id + '&amp;tab=scope">'), m.html);
   assert.equal(D.turnLink({ id: 'x"><script>' }), D.LINK_URL);
   assert.equal(D.turnLink(null), D.LINK_URL);
 });
