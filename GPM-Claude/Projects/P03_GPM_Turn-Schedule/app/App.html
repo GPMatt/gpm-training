@@ -1655,7 +1655,17 @@ tr.miss td{background:var(--red-soft)}
     return '<div class="conflict">⚠ Schedule conflicted: ' + n + ' step' + (n === 1 ? '' : 's') + ' to reschedule</div>';
   }
 
-  function propLabel(p) { return p.canonical_address + (p.af_account && p.af_account !== '11' ? ' (' + p.af_account + ')' : ''); }
+  // 2026-12-09: + the AppFolio property name when it isn't just the address ("2869 Knapp St NE · Crushed Grape"), so typing
+  // the name finds it. The turn still saves canonical_address as its label; propMatch also accepts the bare address.
+  function propNick(p) {
+    var n = String(p.af_property_name || '').split(' - ')[0].trim(), a = String(p.canonical_address || '');
+    return n && !/^\d/.test(n) && a.toLowerCase().indexOf(n.toLowerCase()) !== 0 && n.toLowerCase().indexOf(a.toLowerCase()) !== 0 ? n : ''; // "730 Leonard Street NW" = just the address
+  }
+  function propLabel(p) {
+    var n = propNick(p);
+    return p.canonical_address + (n ? ' · ' + n : '') + (p.af_account && p.af_account !== '11' ? ' (' + p.af_account + ')' : '');
+  }
+  function propMatch(x, val) { return propLabel(x) === val || (x.canonical_address + (x.af_account && x.af_account !== '11' ? ' (' + x.af_account + ')' : '')) === val; }
 
   function loadProps() {
     if (S.props) return;
@@ -1691,7 +1701,7 @@ tr.miss td{background:var(--red-soft)}
       var id = el.dataset.fp, val = el.type === 'checkbox' ? el.checked : el.value;
       if ((id === 'bedrooms' || id === 'bathrooms') && cutRooms(d, id, val)) { render(); return; } // asks first, never drops answers silently
       if (id === 'property') {
-        var p = (S.props || []).filter(function (x) { return propLabel(x) === val; })[0];
+        var p = (S.props || []).filter(function (x) { return propMatch(x, val); })[0];
         d.property = p ? { id: p.property_id, label: p.canonical_address } : { id: null, label: val };
         d.unit = null;
         if (p) d.walk_type = walkFor(p.canonical_address);

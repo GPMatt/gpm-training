@@ -30,6 +30,11 @@ var REQUIRED_ENTRY_KEYS = 2;
 var TEAM_TO = ['jason@greenpropertymgt.com', 'spencer@greenpropertymgt.com'];
 var TEAM_CC = ['matt@greenpropertymgt.com'];
 
+// 2026-12-09 Matt: every email to Jason / Spencer links to the turn schedule (the LIVE /exec URL, same as app/README.md;
+// clasp deploy -i keeps this URL fixed). appLinked_ adds it as the last block; textToHtml_ makes it clickable.
+var APP_URL = 'https://script.google.com/a/macros/greenpropertymgt.com/s/AKfycbxSZWNz1j-XJGdB8AIuU9dopXVzlDAKZQKDZkXdVGO0Cu6tK73o3zL5hrmlplaXS0KZWA/exec';
+function appLinked_(text) { return String(text || '').replace(/\s+$/, '') + '\n\nTurn schedule: ' + APP_URL; }
+
 /**
  * 2026-11-23 one Gmail thread per turn: every app email for a turn (schedule, Tech Prep, move-out) shares this
  * subject. sendTurnMail_ (Code.js) stores the first one per turn and reuses it, so a later move-out date or WO #
@@ -122,7 +127,9 @@ function textToHtml_(text) {
   var esc = function (s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
   return text.split('\n\n').map(function (block) {
     if (block === '---- Not for the work order ----') return '<hr>';
-    return '<p>' + block.split('\n').map(esc).join('<br>') + '</p>';
+    return '<p>' + block.split('\n').map(function (l) {
+      return esc(l).replace(/https:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '">' + u + '</a>'; });
+    }).join('<br>') + '</p>';
   }).join('\n');
 }
 
@@ -221,7 +228,7 @@ function describeTechPrep(turn, rooms, settings) {
 /** "Email schedule to Jason + Spencer": the schedule text the old Copy button put on the clipboard. */
 function buildScheduleMail(turn, text, testTo) {
   var r = applyTestTo_(TEAM_TO, TEAM_CC, testTo);
-  var body = kindedBody_(r.testNote, 'PMI Scope submitted: turn schedule', text);
+  var body = appLinked_(kindedBody_(r.testNote, 'PMI Scope submitted: turn schedule', text));
   return { to: r.to, cc: r.cc, subject: threadSubject(turn, testTo), text: body, html: textToHtml_(body) };
 }
 
@@ -229,7 +236,7 @@ function buildScheduleMail(turn, text, testTo) {
 function buildTechPrepMail(turn, settings, testTo) {
   var d = describeTechPrep(turn, CHECK_ROOMS_SERVER, settings);
   var r = applyTestTo_(TEAM_TO, TEAM_CC, testTo);
-  var text = kindedBody_(r.testNote, d.subject, d.text);
+  var text = appLinked_(kindedBody_(r.testNote, d.subject, d.text));
   return { to: r.to, cc: r.cc, subject: threadSubject(turn, testTo), text: text, html: textToHtml_(text) };
 }
 
@@ -264,7 +271,7 @@ function buildDepositMail(turn, testTo) {
   if (!to) throw new Error('Pick the PM on the Move-out check (Final tenant damages) first.');
   var d = describeDeposit(turn);
   var r = applyTestTo_([to], ['spencer@greenpropertymgt.com'].concat(TEAM_CC), testTo);
-  var text = (r.testNote ? r.testNote + '\n\n' : '') + d.text;
+  var text = appLinked_((r.testNote ? r.testNote + '\n\n' : '') + d.text);
   return { to: r.to, cc: r.cc, pm: pm, subject: (String(testTo || '').trim() ? '[TEST] ' : '') + d.subject, text: text, html: textToHtml_(text) };
 }
 
@@ -405,7 +412,7 @@ function describeMoveOutMail(turn, impact, applied, otherTurns, settings) {
 function buildMoveOutMail(turn, impact, applied, otherTurns, settings, testTo) {
   var d = describeMoveOutMail(turn, impact, applied, otherTurns, settings);
   var r = applyTestTo_(TEAM_TO, TEAM_CC, testTo);
-  var text = kindedBody_(r.testNote, d.subject, d.text);
+  var text = appLinked_(kindedBody_(r.testNote, d.subject, d.text));
   return { to: r.to, cc: r.cc, subject: threadSubject(turn, testTo), text: text, html: textToHtml_(text) };
 }
 

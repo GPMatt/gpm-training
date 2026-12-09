@@ -103,12 +103,13 @@ t('(c) EMAIL_TEST_TO: only test address, [TEST] subject, first line names real r
   assert.equal(m.subject, '[TEST] Turn: 2361 Example St SW #4');
   const first = m.text.split('\n')[0];
   assert.equal(first, 'TEST: real recipients would be To: jason@greenpropertymgt.com, spencer@greenpropertymgt.com; Cc: matt@greenpropertymgt.com');
-  assert.equal(m.text, first + '\n\nTurn WO description: 2361 Example St SW #4 (WO 18171-1)\n\n' + EXPECTED_2361);
+  const LINK = '\n\nTurn schedule: ' + D.APP_URL;
+  assert.equal(m.text, first + '\n\nTurn WO description: 2361 Example St SW #4 (WO 18171-1)\n\n' + EXPECTED_2361 + LINK);
   assert.ok(m.html.startsWith('<p>TEST: real recipients'));
   const real = plain(D.buildTechPrepMail(turn, {}, ''));
   assert.deepEqual(real.to, TEAM);
   assert.deepEqual(real.cc, ['matt@greenpropertymgt.com']);
-  assert.equal(real.text, 'Turn WO description: 2361 Example St SW #4 (WO 18171-1)\n\n' + EXPECTED_2361);
+  assert.equal(real.text, 'Turn WO description: 2361 Example St SW #4 (WO 18171-1)\n\n' + EXPECTED_2361 + LINK);
   assert.equal(real.subject, 'Turn: 2361 Example St SW #4');
 });
 
@@ -351,18 +352,18 @@ t('(E3d) recipients: To Jason + Spencer, cc Matt, at a Bill and a Wesley propert
     assert.deepEqual(m.cc, ['matt@greenpropertymgt.com'], addr);
     assert.ok(!TECH_RE.test(m.to.concat(m.cc).join(',')), addr);
     assert.equal(m.subject, 'Turn: ' + addr + ' #4');
-    assert.equal(m.text, 'Turn schedule changed: ' + addr + ' #4 (WO 18171-1)\n\n' + EXPECTED_APPLIED);
+    assert.equal(m.text, 'Turn schedule changed: ' + addr + ' #4 (WO 18171-1)\n\n' + EXPECTED_APPLIED + '\n\nTurn schedule: ' + D.APP_URL);
   });
   const turn = moveOutTurn();
   const m = plain(D.buildMoveOutMail(turn, turn.move_out_check.impact, true, otherTurns(), eng.S, 'matt@greenpropertymgt.com'));
   assert.deepEqual(m.to, ['matt@greenpropertymgt.com']);
   assert.deepEqual(m.cc, []);
   assert.equal(m.subject, '[TEST] Turn: 2361 Example St SW #4');
-  assert.equal(m.text, 'TEST: real recipients would be To: jason@greenpropertymgt.com, spencer@greenpropertymgt.com; Cc: matt@greenpropertymgt.com\n\nTurn schedule changed: 2361 Example St SW #4 (WO 18171-1)\n\n' + EXPECTED_APPLIED);
+  assert.equal(m.text, 'TEST: real recipients would be To: jason@greenpropertymgt.com, spencer@greenpropertymgt.com; Cc: matt@greenpropertymgt.com\n\nTurn schedule changed: 2361 Example St SW #4 (WO 18171-1)\n\n' + EXPECTED_APPLIED + '\n\nTurn schedule: ' + D.APP_URL);
   const a = alertTurn();
   const p = plain(D.buildMoveOutMail(a, a.move_out_check.pending_impact, false, [], eng.S, 'matt@greenpropertymgt.com'));
   assert.equal(p.subject, '[TEST] Turn: 2361 Example St SW #4');
-  assert.equal(p.text, 'TEST: real recipients would be To: jason@greenpropertymgt.com, spencer@greenpropertymgt.com; Cc: matt@greenpropertymgt.com\n\nTurn scope changed, NOT applied: 2361 Example St SW #4 (WO 18171-1)\n\n' + EXPECTED_PENDING);
+  assert.equal(p.text, 'TEST: real recipients would be To: jason@greenpropertymgt.com, spencer@greenpropertymgt.com; Cc: matt@greenpropertymgt.com\n\nTurn scope changed, NOT applied: 2361 Example St SW #4 (WO 18171-1)\n\n' + EXPECTED_PENDING + '\n\nTurn schedule: ' + D.APP_URL);
   // old separate builders are gone
   ['describeMoveOut', 'describeMoveOutAlert', 'buildMoveOutAlertMail', 'describeConflictReview', 'buildConflictReviewMail']
     .forEach(f => assert.equal(D[f], undefined, f));
@@ -417,7 +418,7 @@ t('(11/23) one Gmail thread per turn: first email stores it, later emails reply 
   assert.equal(sent[1].subject, sent[0].subject);
   assert.equal(sent[1].threadId, 't1');
   assert.equal(sent[1].inReplyTo, '<m1@mail.gmail.com>'); assert.equal(sent[1].references, '<m1@mail.gmail.com>');
-  assert.equal(sent[1].body, 'PMI Scope submitted: turn schedule\n\ntwo');
+  assert.equal(sent[1].body, 'PMI Scope submitted: turn schedule\n\ntwo\n\nTurn schedule: ' + C.APP_URL);
   // a different turn gets its own thread
   mk('three', { id: 'b0c1d2e3-0000', property_label: '547 Cherry St SE', unit_label: '108' }); // NEXT turn, same unit
   assert.equal(sent[2].threadId, ''); assert.equal(sent[2].subject, 'Turn: 547 Cherry St SE 108 · #B0C1D2');
@@ -435,7 +436,7 @@ t('(11/23) one Gmail thread per turn: first email stores it, later emails reply 
   assert.equal(JSON.parse(store['mail_8a3671e2-0000-4000-8000-000000000001']).threadId, 't5');
   // non-ASCII survives the MIME round trip
   mk('Tub · 2 days → done', turn);
-  assert.ok(sent[5].body.endsWith('Tub · 2 days → done'));
+  assert.ok(sent[5].body.includes('Tub · 2 days → done\n\nTurn schedule: '));
 });
 
 t('(E3e) other open turns unreadable: email STILL sends, section says why, error logged', () => {
@@ -456,7 +457,7 @@ t('(E3e) other open turns unreadable: email STILL sends, section says why, error
   assert.equal(sent[0].to, 'jason@greenpropertymgt.com,spencer@greenpropertymgt.com');
   assert.equal(sent[0].cc, 'matt@greenpropertymgt.com');
   assert.equal(sent[0].body, 'Turn schedule changed: 2361 Example St SW #4 (WO 18171-1)\n\n' + EXPECTED_APPLIED.split('\n\nSame vendors on other open turns')[0] +
-    '\n\nSame vendors on other open turns: could not be read (Database error 503: timeout)');
+    '\n\nSame vendors on other open turns: could not be read (Database error 503: timeout)\n\nTurn schedule: ' + C.APP_URL);
   assert.equal(patches[0].move_out_check.impact.email_sent_at, r.sentAt);
   assert.equal(C.logged.length, 1);
   assert.ok(C.logged[0].includes('Database error 503: timeout'));
@@ -599,11 +600,12 @@ t('(E2) schedule email: To Jason + Spencer, cc Matt, test switch respected', () 
   assert.deepEqual(r.to, TEAM);
   assert.deepEqual(r.cc, ['matt@greenpropertymgt.com']);
   assert.equal(r.subject, 'Turn: 547 Cherry St SE 108');
-  assert.equal(r.text, 'PMI Scope submitted: turn schedule\n\nline 1');
+  assert.equal(r.text, 'PMI Scope submitted: turn schedule\n\nline 1\n\nTurn schedule: ' + D.APP_URL);
+  assert.ok(r.html.includes('<a href="' + D.APP_URL + '">'), r.html);
   const tst = plain(D.buildScheduleMail({ property_label: 'x' }, 'line 1', 'matt@greenpropertymgt.com'));
   assert.deepEqual(tst.to, ['matt@greenpropertymgt.com']); assert.deepEqual(tst.cc, []);
   assert.equal(tst.subject, '[TEST] Turn: x');
-  assert.equal(tst.text, 'TEST: real recipients would be To: jason@greenpropertymgt.com, spencer@greenpropertymgt.com; Cc: matt@greenpropertymgt.com\n\nPMI Scope submitted: turn schedule\n\nline 1');
+  assert.equal(tst.text, 'TEST: real recipients would be To: jason@greenpropertymgt.com, spencer@greenpropertymgt.com; Cc: matt@greenpropertymgt.com\n\nPMI Scope submitted: turn schedule\n\nline 1\n\nTurn schedule: ' + D.APP_URL);
 });
 
 t('(Run 2b B8) buffer days are all-day calendar events on flagged turns only', () => {
@@ -648,6 +650,7 @@ t('(11/30) deposit email: PM To, cc Spencer + Matt, charges + waived + notes + k
   ['Charge the tenant:\n- Window blinds: Replace blinds (Bedroom): $40', 'Reviewed, NOT charged:\n- Carpet stain (Living room)',
    'Deposit notes:\nTenant left a couch', 'Keys received: Yes', 'photographed (on the WO): No', '(WO 555-1)', 'Move-out: Fri Nov 20']
     .forEach(s => assert.ok(m.text.includes(s), s + '\n---\n' + m.text));
+  assert.ok(m.text.endsWith('\n\nTurn schedule: ' + D.APP_URL));
   // no charges = release the full deposit; test switch = only the test address
   turn.move_out_check.damages = [];
   const t2 = plain(D.buildDepositMail(turn, 'matt@greenpropertymgt.com'));
