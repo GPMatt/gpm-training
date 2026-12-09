@@ -2274,11 +2274,24 @@ tr.miss td{background:var(--red-soft)}
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
 
   // ---------- boot ----------
+  // 2026-12-09: email links open one turn: <url>?turn=<id>&tab=scope (turnLink in Describe.js).
+  function openFromLink() {
+    if (!(window.google && google.script && google.script.url)) return;
+    google.script.url.getLocation(function (loc) {
+      var p = (loc && loc.parameter) || {}, id = p.turn;
+      if (!id) return;
+      if (!turnById(id)) { toast('That turn is closed or archived, so it is not in the list.', true); return; }
+      var tab = ['schedule', 'scope', 'techprep', 'moveout'].indexOf(p.tab) !== -1 ? p.tab : 'scope';
+      if (tab === 'scope') loadProps();
+      go('turn', { turnId: id, tab: tab });
+    });
+  }
   function boot() {
     call('apiBoot').then(function (r) {
       S.user = r.user; S.settings = mergeSettings(r.settings);
       S.turns = (r.turns || []).map(prepTurn);
       render();
+      openFromLink();
       call('apiTickler').then(function (rows) { S.tickler = rows || []; if (!S.form) render(); }, function (e) { console.error('Tickler not loaded: ' + e.message); });
     }, function (e) {
       $('#main').innerHTML = '<div class="empty"><h2>Could not load turns</h2><p>' + esc(e.message) + '</p><button class="btn" onclick="location.reload()">Try again</button></div>';

@@ -418,7 +418,7 @@ t('(11/23) one Gmail thread per turn: first email stores it, later emails reply 
   assert.equal(sent[1].subject, sent[0].subject);
   assert.equal(sent[1].threadId, 't1');
   assert.equal(sent[1].inReplyTo, '<m1@mail.gmail.com>'); assert.equal(sent[1].references, '<m1@mail.gmail.com>');
-  assert.equal(sent[1].body, 'PMI Scope submitted: turn schedule\n\ntwo\n\nTurn schedule: ' + C.APP_URL);
+  assert.equal(sent[1].body, 'PMI Scope submitted: turn schedule\n\ntwo\n\nOpen this turn (scope): ' + C.APP_URL + '?turn=8a3671e2-0000-4000-8000-000000000001&tab=scope');
   // a different turn gets its own thread
   mk('three', { id: 'b0c1d2e3-0000', property_label: '547 Cherry St SE', unit_label: '108' }); // NEXT turn, same unit
   assert.equal(sent[2].threadId, ''); assert.equal(sent[2].subject, 'Turn: 547 Cherry St SE 108 · #B0C1D2');
@@ -436,7 +436,7 @@ t('(11/23) one Gmail thread per turn: first email stores it, later emails reply 
   assert.equal(JSON.parse(store['mail_8a3671e2-0000-4000-8000-000000000001']).threadId, 't5');
   // non-ASCII survives the MIME round trip
   mk('Tub · 2 days → done', turn);
-  assert.ok(sent[5].body.includes('Tub · 2 days → done\n\nTurn schedule: '));
+  assert.ok(sent[5].body.includes('Tub · 2 days → done\n\nOpen this turn (scope): '));
 });
 
 t('(E3e) other open turns unreadable: email STILL sends, section says why, error logged', () => {
@@ -595,6 +595,15 @@ t('(11/11) Eastpointe measure day becomes its own calendar event', () => {
   assert.equal(m.start, '2026-11-25');
 });
 
+t('(12/09) email link opens the turn on its Scope tab; no/odd id = plain app link', () => {
+  const id = 'abcdef12-3456-4789-8abc-def012345678';
+  const m = plain(D.buildScheduleMail({ id, property_label: '547 Cherry St SE', unit_label: '6C' }, 'x', ''));
+  assert.ok(m.text.endsWith('\n\nOpen this turn (scope): ' + D.APP_URL + '?turn=' + id + '&tab=scope'), m.text);
+  assert.ok(m.html.includes('<a href="' + D.APP_URL + '?turn=' + id + '&amp;tab=scope">'), m.html);
+  assert.equal(D.turnLink({ id: 'x"><script>' }), D.APP_URL);
+  assert.equal(D.turnLink(null), D.APP_URL);
+});
+
 t('(E2) schedule email: To Jason + Spencer, cc Matt, test switch respected', () => {
   const r = plain(D.buildScheduleMail({ property_label: '547 Cherry St SE', unit_label: '108', move_out_date: '2026-12-15' }, 'line 1', ''));
   assert.deepEqual(r.to, TEAM);
@@ -650,7 +659,7 @@ t('(11/30) deposit email: PM To, cc Spencer + Matt, charges + waived + notes + k
   ['Charge the tenant:\n- Window blinds: Replace blinds (Bedroom): $40', 'Reviewed, NOT charged:\n- Carpet stain (Living room)',
    'Deposit notes:\nTenant left a couch', 'Keys received: Yes', 'photographed (on the WO): No', '(WO 555-1)', 'Move-out: Fri Nov 20']
     .forEach(s => assert.ok(m.text.includes(s), s + '\n---\n' + m.text));
-  assert.ok(m.text.endsWith('\n\nTurn schedule: ' + D.APP_URL));
+  assert.ok(m.text.endsWith('\n\n' + (D.turnLink(turn) === D.APP_URL ? 'Turn schedule: ' : 'Open this turn (scope): ') + D.turnLink(turn)));
   // no charges = release the full deposit; test switch = only the test address
   turn.move_out_check.damages = [];
   const t2 = plain(D.buildDepositMail(turn, 'matt@greenpropertymgt.com'));
