@@ -59,7 +59,7 @@
   .dirty { font-size:12px; color:#7a4c12; text-align:center; margin-top:6px; min-height:16px; }
   #work { display:none; }
   .need { border-color:#d88a2c !important; background:#fff8ee !important; }
-  #addPm { display:none; border:1px dashed #cbb894; border-radius:6px; padding:10px; margin:-6px 0 14px; }
+  .readonly { padding:9px 11px; font-size:14px; border:1px solid #e4d8c0; border-radius:6px; background:#f7f3ea; color:var(--ink); margin-bottom:14px; }
 </style>
 </head>
 <body>
@@ -97,15 +97,8 @@
         </div>
         <p class="status-help" id="statusHelp"></p>
 
-        <label for="PM">Property manager <span class="hint">replies go to this person</span></label>
-        <select id="PM"></select>
-        <div id="addPm">
-          <div class="row2">
-            <div><label for="newPmName">New PM name</label><input type="text" id="newPmName" placeholder="First Last"></div>
-            <div><label for="newPmEmail">Email</label><input type="email" id="newPmEmail" placeholder="name@greenpropertymgt.com"></div>
-          </div>
-          <button class="btn-secondary" id="addPmBtn" type="button">Add PM</button>
-        </div>
+        <label>Property manager <span class="hint">replies go to this person</span></label>
+        <div class="readonly" id="PM"></div>
 
         <label>Book-a-showing link</label>
         <div class="radio">
@@ -208,12 +201,10 @@ $('prop').onchange = function () {
     .withFailureHandler(fail('topMsg')).pmAppLoad(name);
 };
 
-function pmOptions(current) {
-  var pms = S.init.pms.slice();
-  if (current && !pms.some(function (p) { return p.name === current; })) pms.unshift({ name: current, email: '' });
-  $('PM').innerHTML = pms.map(function (p) { return '<option value="' + esc(p.name) + '">' + esc(p.name) + (p.email ? ' (' + esc(p.email) + ')' : ' (no email)') + '</option>'; }).join('') +
-    '<option value="__new">+ Add a new PM…</option>';
-  $('PM').value = current || '';
+// Read-only: the Property Directory owns the PM (and the PM's email).
+function showPm(r) {
+  $('PM').innerHTML = (r.PM ? esc(r.PM) + (r.PMEmail ? ' <span class="muted">(' + esc(r.PMEmail) + ')</span>' : ' <span class="muted">(no email)</span>') : '<span class="muted">No PM yet</span>') +
+    '<div class="muted">Set in the Property Directory. <a href="' + esc(S.init.directoryUrl) + '" target="_blank" rel="noopener">Open the Property Directory</a> to change it.</div>';
 }
 
 function showView(v, resetForm) {
@@ -221,7 +212,7 @@ function showView(v, resetForm) {
   if (resetForm) {
     var r = v.row;
     $('formTitle').textContent = v.name;
-    pmOptions(r.PM);
+    showPm(r);
     var st = r.Status === 'Live' || r.Status === 'Test' ? r.Status : 'Off';
     document.querySelectorAll('input[name=Status]').forEach(function (x) { x.checked = x.value === st; });
     document.querySelectorAll('input[name=ShowingMode]').forEach(function (x) { x.checked = x.value === r.ShowingMode; });
@@ -239,7 +230,6 @@ function showView(v, resetForm) {
     if (!r.LeaseLengths) $('LeaseLengths').value = '12 months';
     $('vote').checked = !!r.TurnOffAppFolioReply;
     $('vote').disabled = !v.voteColumn;
-    $('addPm').style.display = 'none';
     setDirty(false);
     statusHelp(); showingUrlToggle();
   }
@@ -263,9 +253,7 @@ function showView(v, resetForm) {
     }).join('') + '</table>';
 
   $('notes').innerHTML = v.notes.map(function (n) { return '<div class="warn">' + esc(n) + '</div>'; }).join('');
-  var pmName = $('PM').value && $('PM').value !== '__new' ? $('PM').value : v.row.PM;
-  var pm = S.init.pms.filter(function (p) { return p.name === pmName; })[0];
-  $('mailHead').innerHTML = '<b>From:</b> Green Property Management Leasing<br><b>Reply-To:</b> ' + esc(pm ? pm.name + ' <' + pm.email + '>' : v.row.PM) +
+  $('mailHead').innerHTML = '<b>From:</b> Green Property Management Leasing<br><b>Reply-To:</b> ' + esc(v.row.PMEmail ? v.row.PM + ' <' + v.row.PMEmail + '>' : (v.row.PM || 'no PM') + ' (no PM email set)') +
     '<br><b>Subject:</b> ' + esc(v.subject) + '<br><span class="muted">"Jordan" stands in for the prospect\'s first name. Units, rent and Book links are live and can change minute to minute.</span>';
   $('mailBody').innerHTML = v.html;
 }
@@ -277,11 +265,10 @@ function edits() {
   var sm = document.querySelector('input[name=ShowingMode]:checked'); if (sm) e.ShowingMode = sm.value;
   e.ShowingUrl = $('ShowingUrl').value;
   if (S.view && S.view.voteColumn) e.TurnOffAppFolioReply = $('vote').checked;
-  if ($('PM').value && $('PM').value !== '__new') e.PM = $('PM').value;
   return e;
 }
 function setDirty(d) { S.dirty = d; $('dirty').textContent = d ? 'Unsaved changes. Update preview to see them, or Save.' : ''; }
-document.addEventListener('input', function (ev) { if (ev.target.closest && ev.target.closest('#formCard') && !ev.target.closest('#addPm')) setDirty(true); });
+document.addEventListener('input', function (ev) { if (ev.target.closest && ev.target.closest('#formCard')) setDirty(true); });
 document.addEventListener('change', function (ev) { if (ev.target.name === 'Status') statusHelp(); if (ev.target.name === 'ShowingMode') showingUrlToggle(); });
 function statusHelp() {
   var st = (document.querySelector('input[name=Status]:checked') || {}).value;
@@ -294,30 +281,12 @@ function showingUrlToggle() {
   $('ShowingUrl').style.display = sm === 'custom' ? 'block' : 'none';
 }
 
-$('PM').onchange = function () {
-  $('addPm').style.display = $('PM').value === '__new' ? 'block' : 'none';
-  setDirty(true);
-};
-$('addPmBtn').onclick = function () {
-  google.script.run.withSuccessHandler(function (pms) {
-    S.init.pms = pms;
-    var name = $('newPmName').value.trim();
-    pmOptions(name); $('addPm').style.display = 'none'; $('newPmName').value = ''; $('newPmEmail').value = '';
-    var who = $('who').value;
-    $('who').innerHTML = '<option value="">Choose your name…</option>' + pms.map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('');
-    $('who').value = who;
-    msg('formMsg', 'ok', esc(name) + ' added to the PM list. Save to assign them to this property.');
-    setDirty(true);
-  }).withFailureHandler(fail('formMsg')).pmAppAddPm($('newPmName').value, $('newPmEmail').value);
-};
-
 $('previewBtn').onclick = function () {
   busy(true, 'preview');
   google.script.run.withSuccessHandler(function (v) { busy(false); showView(v, false); })
     .withFailureHandler(fail('formMsg')).pmAppPreview(S.view.name, edits());
 };
 $('saveBtn').onclick = function () {
-  if ($('PM').value === '__new') { msg('formMsg', 'error', 'Finish adding the new PM (or pick one from the list) first.'); return; }
   var st = (document.querySelector('input[name=Status]:checked') || {}).value;
   if (st === 'Live' && S.view.row.Status !== 'Live' && !confirm('Turn ' + S.view.name + ' Live? Prospects will start getting this email automatically.')) return;
   busy(true, 'save');

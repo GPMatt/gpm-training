@@ -13,7 +13,12 @@
 //        - an existing row for a property gets any MatchPhrases it lacks
 //          (phrases are only ever added, never removed or reworded)
 //        - a property with no row gets a new row with Status Off, PM and
-//          PM email from Supabase
+//          PM email from Supabase (AppFolio pm_name: a first guess only)
+//      PM and PMEmail belong to the GPM Property Directory (2026-12-10): the
+//      scan never changes them on an existing row (they are re-read from the
+//      sheet right before the write, so a directory save made during the scan
+//      stands). A new row's guess is corrected by the directory's Go-live
+//      "Sync P08c PMs" (or its next PM save for that property).
 //      A phrase that would also match another row is NOT written (it would
 //      make that row's leads AMBIGUOUS, and AMBIGUOUS leads get no reply).
 //   4. Saves a copy of the Properties tab first ("Properties backup <date>"),
@@ -304,9 +309,9 @@ function applyPropertyScan_(ss) {
   var col = {};
   header.forEach(function (h, i) { col[h] = i + 1; });
   var data = sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, header.length).getValues() : [];
-  var rows = data.filter(function (r) { return String(r[0]).trim(); }).map(function (r) {
-    var o = {}; header.forEach(function (h, i) { o[h] = r[i]; }); return o;
-  });
+  var rows = data.map(function (r, i) {
+    var o = {}; header.forEach(function (h, j) { o[h] = r[j]; }); o.__sheetRow = i + 2; return o;
+  }).filter(function (o) { return String(o[header[0]]).trim(); });
   var rowsBefore = rows.length;
 
   var supa = filterScanProperties_(fetchSupabaseProperties_());
@@ -341,6 +346,18 @@ function applyPropertyScan_(ss) {
     if (!covered) report.push(['Posted unit not covered', l.address, l.title + ' (' + l.account + ')', '']);
   });
   rows.forEach(function (r) { report.push(['Leads per row (' + SCAN_DAYS + 'd)', r.Property, r.Status || '', perRow[r.Property] || 0]); });
+
+  // PM / PMEmail of EXISTING rows: whatever the sheet holds NOW (the Property
+  // Directory owns them and may have written one during the scan). Only new
+  // rows (no __sheetRow) keep the scan's guess. A row that moved since the
+  // first read keeps the value read then.
+  var nowValues = sheet.getRange(1, 1, Math.max(sheet.getLastRow(), 1), header.length).getValues();
+  rows.forEach(function (r) {
+    if (!r.__sheetRow) return;
+    var now = nowValues[r.__sheetRow - 1];
+    if (!now || String(now[0]).trim() !== String(r[header[0]]).trim()) return;
+    ['PM', 'PMEmail'].forEach(function (name) { if (col[name]) r[name] = now[col[name] - 1]; });
+  });
 
   // Write: only Property, MatchPhrases, PM, PMEmail, Status, Notes. The
   // Missing formula and every other cell are left as they are.
@@ -486,7 +503,8 @@ function planPropertyScan_(rows, keep, cards, stamp, propertyMap) {
       target.MatchPhrases = add.join('; ');
       rows.push(target);
       changes.added++;
-      report.push(['New row (Off)', target.Property, target.MatchPhrases + (target.PMEmail ? '' : '  · PM email blank: ' + (target.PM || 'no PM')), '']);
+      report.push(['New row (Off)', target.Property, target.MatchPhrases + (target.PMEmail ? '' : '  · PM email blank: ' + (target.PM || 'no PM')) +
+        '  · PM is AppFolio\'s guess: run "Sync P08c PMs" in the Property Directory', '']);
     } else if (add.length) {
       target.MatchPhrases = own.concat(add).join('; ');
       changes.appended++;

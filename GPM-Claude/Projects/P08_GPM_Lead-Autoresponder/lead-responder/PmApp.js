@@ -6,8 +6,12 @@
 // straight to the Properties tab (the responder reads it on the next lead),
 // are logged to the "PM Edits" tab and emailed to Matt.
 //
-// PMs and their emails live in the "PMs" tab, not in code: reassigning a
-// property or adding a PM never needs a project change.
+// The PM (and PMEmail) of each row is owned by the GPM Property Directory
+// (Matt 2026-12-10): the directory writes them on every PM save and with its
+// Go-live "Sync P08c PMs". Here they are READ-ONLY: the page shows them with a
+// link to the directory, and the server refuses a PM / PMEmail edit.
+// The "PMs" tab now only feeds the "Your name" picker (plus every PM already on
+// a row, so a PM added in the directory can pick their name with no change here).
 //
 // installPmApp() (PmApp.gs) — run once: adds the About column (copies any
 // WriteupDoc text into it), the PMs and PM Edits tabs, and removes the old
@@ -17,16 +21,19 @@ var PMS_TAB = 'PMs';
 var PM_EDITS_TAB = 'PM Edits';
 var ABOUT_COL = 'About';
 var VOTE_COL = 'TurnOffAppFolioReply';
+var DIRECTORY_URL = 'https://script.google.com/a/macros/greenpropertymgt.com/s/AKfycbzS59-rYLdh-zWqm7sMY2f2ckS2VNUQVrn3bq2cRiwYZyYrO4tUbpqlCSIlldwl_XF2/exec';
+var PM_READONLY_MSG = 'The PM is set in the Property Directory, not here: ' + DIRECTORY_URL;
 var OLD_INCOME_LINE = '• Combined household income of {{IncomeMultiple}}x the monthly rent';
 var NEW_INCOME_LINE = '• Gross household income of {{IncomeMultiple}}x the monthly rent';
 
-// What a PM may change from the app.
-var APP_FIELDS = ['PM', 'PMEmail', 'Status', 'ShowingLink', 'Special', 'SpecialEnds', 'About', 'Pets',
+// What a PM may change from the app. PM / PMEmail are NOT here: the Property Directory owns them.
+var APP_FIELDS = ['Status', 'ShowingLink', 'Special', 'SpecialEnds', 'About', 'Pets',
   'LeaseLengths', 'RentRange', 'VirtualTourLink', 'CreditMin', 'IncomeMultiple',
   'CosignerPolicy', VOTE_COL];
 
-// Every item the Missing check can name → the app field that fixes it. An item
-// with no field here is a company setting (Defaults tab) only Matt can change.
+// Every item the Missing check can name → the app field that fixes it (PM /
+// PM email point at the read-only PM box: fixed in the Property Directory). An
+// item with no field here is a company setting (Defaults tab) only Matt can change.
 var MISSING_FIELDS = { 'PM': 'PM', 'PM email': 'PM', 'Pets': 'Pets', 'Lease lengths': 'LeaseLengths',
   'Credit': 'CreditMin', 'Income': 'IncomeMultiple', 'Cosigner': 'CosignerPolicy' };
 
@@ -69,7 +76,7 @@ function installPmApp() {
     pms.getRange(1, 1, 1, 2).setValues([['Name', 'Email']]).setFontWeight('bold');
     pms.getRange(2, 1, rows.length, 2).setValues(rows);
     pms.setFrozenRows(1);
-    pms.getRange('A1').setNote('Everyone who can be picked as a PM in the app. Add a row (or use "Add a new PM" in the app); no code change needed.');
+    pms.getRange('A1').setNote('Names for the "Your name" picker in the app. The PM of each property is set in the Property Directory.');
   }
 
   if (!ss.getSheetByName(PM_EDITS_TAB)) {
@@ -187,7 +194,8 @@ function pmAppInit() {
   var profiles = loadProfiles_();
   return {
     user: currentUser_(),
-    pms: readPms_(),
+    directoryUrl: DIRECTORY_URL,
+    pms: pickerPms_(readPms_(), profiles.properties),
     properties: profiles.properties.map(function (p) { return { name: p.Property, pm: p.PM || '', status: p.Status || '' }; })
       .sort(function (a, b) { return a.name.localeCompare(b.name); }),
     defaults: { CreditMin: profiles.defaults.CreditMin || '', IncomeMultiple: profiles.defaults.IncomeMultiple || '' }
@@ -205,7 +213,7 @@ function pmAppLoad(name) {
 function pmAppPreview(name, edits) {
   var profiles = loadProfiles_();
   var p = findProfile_(profiles, name);
-  var clean = cleanEdits_(edits, readPms_(), profiles.defaults);
+  var clean = cleanEdits_(edits, profiles.defaults);
   var q = {};
   Object.keys(p).forEach(function (k) { q[k] = p[k]; });
   Object.keys(clean.values).forEach(function (k) { q[k] = clean.values[k]; });
@@ -220,7 +228,7 @@ function pmAppSave(name, edits) {
   try {
     var profiles = loadProfiles_();
     var p = findProfile_(profiles, name);
-    var clean = cleanEdits_(edits, readPms_(), profiles.defaults);
+    var clean = cleanEdits_(edits, profiles.defaults);
     if (clean.errors.length) return { ok: false, errors: clean.errors };
 
     var next = {};
@@ -229,6 +237,7 @@ function pmAppSave(name, edits) {
     var missing = missingFor_(next, profiles.defaults);
     if (next.Status === 'Live' && missing.length) {
       return { ok: false, errors: ['Can\'t turn this property Live yet. Fill in: ' + missing.join(', ') + '.' +
+        (missing.some(function (m) { return m === 'PM' || m === 'PM email'; }) ? ' (' + PM_READONLY_MSG + ')' : '') +
         (missing.some(function (m) { return !MISSING_FIELDS[m]; }) ? ' (Items not on this form are company settings; ask Matt.)' : '')] };
     }
 
@@ -268,20 +277,9 @@ function pmAppSave(name, edits) {
   }
 }
 
-function pmAppAddPm(pmName, email) {
-  pmName = String(pmName || '').trim();
-  email = String(email || '').trim().toLowerCase();
-  if (!pmName) throw new Error('Type the PM\'s name.');
-  if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/.test(email)) throw new Error('That email doesn\'t look right.');
-  var pms = readPms_();
-  if (pms.some(function (x) { return x.name.toLowerCase() === pmName.toLowerCase(); })) throw new Error(pmName + ' is already on the list.');
-  var sheet = profilesSs_().getSheetByName(PMS_TAB);
-  sheet.appendRow([pmName, email]);
-  try {
-    GmailApp.sendEmail(ALERT_EMAIL, '[Lead Responder] New PM added: ' + pmName, pmName + ' <' + email + '> was added by ' + (currentUser_() || 'unknown') + '.');
-  } catch (e) { Logger.log(e); }
-  return readPms_();
-}
+// pmAppAddPm (the "+ Add a new PM" button) was removed 2026-12-10: it only
+// made a name pickable in the PM dropdown, which is gone (the Property
+// Directory owns the PM; new PMs are added on its Staff page).
 
 // ---------- helpers ----------
 
@@ -312,6 +310,8 @@ function buildView_(p, profiles) {
     if (f === 'SpecialEnds') v = v instanceof Date ? Utilities.formatDate(v, 'America/Detroit', 'yyyy-MM-dd') : String(v || '');
     row[f] = v === null || v === undefined ? '' : String(v);
   });
+  row.PM = String(p.PM || '');            // read-only: shown, never edited here
+  row.PMEmail = String(p.PMEmail || '');
   row.ShowingMode = mode;
   row[VOTE_COL] = p[VOTE_COL] === true || String(p[VOTE_COL]).toUpperCase() === 'TRUE';
 
@@ -350,7 +350,7 @@ function buildingMatch_(p, listings, properties) {
 }
 
 // → {values: {field: sheetValue}, errors: [text]}
-function cleanEdits_(edits, pms, defaults) {
+function cleanEdits_(edits, defaults) {
   edits = edits || {};
   defaults = defaults || {};
   var v = {}, errors = [];
@@ -373,11 +373,8 @@ function cleanEdits_(edits, pms, defaults) {
     else errors.push('Cosigners: pick the company rule or "Not accepted". We only accept cosigners for no credit history or short income.');
   }
 
-  if ('PM' in edits) {
-    var pm = pms.filter(function (x) { return x.name === String(edits.PM).trim(); })[0];
-    if (!pm) errors.push('Pick a PM from the list.');
-    else { v.PM = pm.name; v.PMEmail = pm.email; if (!pm.email) errors.push(pm.name + ' has no email in the PMs tab.'); }
-  }
+  // The Property Directory owns PM + PMEmail: an edit is refused, never written (an old page or a console call).
+  if ('PM' in edits || 'PMEmail' in edits) errors.push(PM_READONLY_MSG);
   if ('Status' in edits) {
     if (STATUS_VALUES.indexOf(edits.Status) < 0) errors.push('Status must be Off, Draft, Test or Live.');
     else v.Status = edits.Status;
@@ -426,6 +423,22 @@ function missingFor_(p, defaults) {
   });
   if (!String(defaults.ApplicationFee || '').trim()) out.push('App fee (Defaults)');
   return out;
+}
+
+// "Your name" choices: the PMs tab plus every PM on a row (the directory may
+// have set a PM who isn't on the PMs tab), each with an email when one is known.
+function pickerPms_(pms, properties) {
+  var out = pms.slice(), seen = {};
+  out.forEach(function (x) { seen[x.name.toLowerCase()] = x; });
+  properties.forEach(function (p) {
+    var n = String(p.PM || '').trim();
+    if (!n) return;
+    var known = seen[n.toLowerCase()];
+    if (known) { if (!known.email) known.email = String(p.PMEmail || '').trim(); return; }
+    seen[n.toLowerCase()] = { name: n, email: String(p.PMEmail || '').trim() };
+    out.push(seen[n.toLowerCase()]);
+  });
+  return out.sort(function (a, b) { return a.name.localeCompare(b.name); });
 }
 
 function readPms_() {

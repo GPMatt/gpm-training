@@ -20,6 +20,9 @@ var NEW_ROWS = [
     Notes: 'AppFolio: Prospect Ave - Prospect.' }
 ];
 
+// RETIRED 2026-12-10: the GPM Property Directory owns every row's PM + PMEmail
+// (it writes them on each PM save and with its Go-live "Sync P08c PMs").
+// Kept as history only: applyProfileUpdates() no longer writes it.
 // From the Property Manager & Tech Assignments sheet ("Truth" tab), 2026-10-15.
 var PM_BY_PROPERTY = {
   'Victory on Leonard': ['Jody Betsch', 'jody@greenpropertymgt.com'],
@@ -58,23 +61,21 @@ function applyProfileUpdates() {
     if (r) { sheet.deleteRow(r); log.push('Removed ' + name); }
   });
 
-  Object.keys(PM_BY_PROPERTY).forEach(function (name) {
-    var r = rowOf(name);
-    if (!r) { log.push('NOT FOUND, skipped PM: ' + name); return; }
-    setCells(r, { PM: PM_BY_PROPERTY[name][0], PMEmail: PM_BY_PROPERTY[name][1] });
-    log.push('PM ' + PM_BY_PROPERTY[name][0] + ' → ' + name);
-  });
+  // PM_BY_PROPERTY is retired (see above): the Property Directory sets PMs now.
+  log.push('PM_BY_PROPERTY retired: PMs are not written here (Property Directory owns them).');
 
   NEW_ROWS.forEach(function (row) {
-    var r = rowOf(row.Property);
+    var r = rowOf(row.Property), added = false;
     if (!r) {
+      added = true;
       r = 2;
       while (sheet.getRange(r, 1).getValue() !== '') r++;
       setCells(r, { Property: row.Property, Status: 'Draft' });
       log.push('Added ' + row.Property);
     }
     var values = { MatchPhrases: row.MatchPhrases, Notes: row.Notes };
-    Object.keys(MIKE).forEach(function (k) { values[k] = MIKE[k]; });
+    // PM / PMEmail only on a row added just now (the Property Directory owns them on existing rows).
+    Object.keys(MIKE).forEach(function (k) { if ((k !== 'PM' && k !== 'PMEmail') || added) values[k] = MIKE[k]; });
     setCells(r, values);
   });
 
