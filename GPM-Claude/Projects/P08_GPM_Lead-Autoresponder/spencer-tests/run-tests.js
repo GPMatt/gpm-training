@@ -86,7 +86,8 @@ function buildSandbox(w) {
       w.messages.forEach(m => { if (m.unread === undefined) m.unread = true; if (!m.id) m.id = 'm' + (++w.idSeq); });
       let hits;
       if (q.includes('New Showing Assignment')) {
-        hits = w.messages.filter(m => /notifications@appfolio\.com/.test(m.from) && m.unread && within(m, 2));
+        hits = w.messages.filter(m => /notifications@appfolio\.com/.test(m.from) && m.unread && within(m, 2) &&
+          !(q.includes('-label:prescreen-skip') && (m.labels || []).includes('prescreen-skip')));
       } else if (q.startsWith('from:guestcards@appfolio.com newer_than:2d')) {
         hits = w.messages.filter(m => /guestcards@appfolio\.com/.test(m.from) && within(m, 2));
       } else if (q.startsWith('from:guestcards@appfolio.com "')) {
@@ -100,8 +101,13 @@ function buildSandbox(w) {
       } else {
         throw new Error('fake GmailApp.search: unexpected query ' + q);
       }
-      return hits.map(m => ({ getMessages: () => [fakeMessage(w, m)] }));
+      return hits.map(m => ({
+        getMessages: () => [fakeMessage(w, m)],
+        addLabel(l) { m.labels = (m.labels || []).concat(l.name); }
+      }));
     },
+    getUserLabelByName: n => (w.labels && w.labels.includes(n) ? { name: n } : null),
+    createLabel(n) { w.labels = (w.labels || []).concat(n); return { name: n }; },
     sendEmail(to, subject, body, opts) {
       if (w.failSendTo && to === w.failSendTo) throw new Error('Invalid email: ' + to);
       w.sent.push({ to, subject, html: (opts && opts.htmlBody) || '' });
@@ -175,6 +181,7 @@ function buildSandbox(w) {
   vm.createContext(sandbox);
   ['Code.js', 'PreScreenForm.js', 'PreScreenSubmit.js'].forEach(f =>
     vm.runInContext(fs.readFileSync(path.join(LIVE, f), 'utf8'), sandbox, { filename: f }));
+  sandbox.THROTTLE_SLOW_STEPS = false; // most tests run the watcher back to back; the throttle has its own test
   return sandbox;
 }
 
@@ -278,6 +285,28 @@ test('a showing at a property we do not handle is left untouched', (w, sb) => {
   eq(showings(w).length, 0, 'rows');
 });
 
+test('a showing that is not ours is read once, labelled, and never searched up again', (w, sb) => {
+  w.messages.push(showingEmail({ mode: 'self', name: 'Pat Doe', subjectUnit: '415 Sheldon Avenue SE, - 103', unit: '415 Sheldon Avenue SE, - 103 Grand Rapids' }));
+  sb.showingWatcher(); sb.showingWatcher(); sb.showingWatcher();
+  const m = w.messages[0];
+  eq(w.bodyReads[m.id], 1, 'body reads');
+  eq(m.labels, ['prescreen-skip'], 'labelled');
+  eq(m.unread, true, 'still unread');
+  eq(w.sent.length, 0, 'emails sent');
+});
+test('a showing of ours is never labelled', (w, sb) => {
+  w.messages.push(showingEmail({ mode: 'self', name: 'Dana Wells' }));
+  sb.showingWatcher(); sb.showingWatcher();
+  ok(!w.messages[0].labels, 'not labelled');
+});
+test('reply and bounce checks run at most every 5 minutes', (w, sb) => {
+  sb.THROTTLE_SLOW_STEPS = true;
+  eq(sb.slowStepDue_('processBounces_'), true, 'first run');
+  eq(sb.slowStepDue_('processBounces_'), false, 'a minute later');
+  w.props.LAST_RUN_processBounces_ = String(Date.now() - 5 * MIN);
+  eq(sb.slowStepDue_('processBounces_'), true, 'after 5 minutes');
+  eq(sb.slowStepDue_('processEmailReplies_'), true, 'tracked separately');
+});
 test('Wealthy and Sheldon: detected by name or address, unit codes normalize, suites skipped', (w, sb) => {
   const parse = o => sb.parseShowingEmail_(fakeMessage(w, showingEmail(Object.assign({ mode: 'self', name: 'Dana Wells' }, o))));
   const s = parse({ subjectUnit: '90 Wealthy Street SE - W 201', unit: '90 Wealthy Street SE - W 201 Grand Rapids, MI 49503' });

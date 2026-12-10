@@ -87,11 +87,41 @@ function showingWatcher() {
   try {
     // Each step is isolated so a failure in one never starves the others.
     runWatcherStep_('processNewShowings_', processNewShowings_);
-    runWatcherStep_('processEmailReplies_', processEmailReplies_);
-    runWatcherStep_('processBounces_', processBounces_);
+    // Replies and bounces are rare and not urgent; checking them every 5
+    // minutes instead of every minute saves Gmail reads (see SLOW_STEP_MIN).
+    if (slowStepDue_('processEmailReplies_')) runWatcherStep_('processEmailReplies_', processEmailReplies_);
+    if (slowStepDue_('processBounces_')) runWatcherStep_('processBounces_', processBounces_);
     runWatcherStep_('sweepOpenShowings_', sweepOpenShowings_);
   } finally {
     lock.releaseLock();
+  }
+}
+
+// Gmail read budget (2026-12-10): automation@ ran out of its daily Gmail
+// read quota ("Service invoked too many times for one day: premium gmail").
+// The quota is per user, so this script, the VoL responder and the
+// all-property lead responder share it. Two savings live here:
+//   1. Showing emails that aren't ours get SKIP_LABEL once, and the search
+//      excludes that label, so they're read once instead of every minute
+//      for two days.
+//   2. The reply and bounce checks run every SLOW_STEP_MIN minutes.
+var SKIP_LABEL = 'prescreen-skip';
+var SLOW_STEP_MIN = 5;
+var THROTTLE_SLOW_STEPS = true; // tests turn this off
+
+function slowStepDue_(name) {
+  if (!THROTTLE_SLOW_STEPS) return true;
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var key = 'LAST_RUN_' + name;
+    var last = Number(props.getProperty(key)) || 0;
+    var now = Date.now();
+    // 30s slack: the 1-minute trigger doesn't fire on exact minute marks.
+    if (now - last < SLOW_STEP_MIN * 60000 - 30000) return false;
+    props.setProperty(key, String(now));
+    return true;
+  } catch (e) {
+    return true; // never let the throttle block the step
   }
 }
 
@@ -108,9 +138,10 @@ function runWatcherStep_(name, fn) {
 // ---------------------------------------------------------------------------
 
 function processNewShowings_() {
-  // newer_than bounds the rescan cost: non-Spencer showings on 8th Ave etc.
-  // match the subject phrases but are skipped in code and left unread.
-  var query = 'from:notifications@appfolio.com subject:"New Showing Assignment" is:unread newer_than:2d ' +
+  // Showings at other properties (415 Sheldon, 2737 Burton, other 8th Ave
+  // buildings...) match the subject words but aren't ours. They're left
+  // unread and get SKIP_LABEL, which this search excludes.
+  var query = 'from:notifications@appfolio.com subject:"New Showing Assignment" is:unread newer_than:2d -label:' + SKIP_LABEL + ' ' +
     'subject:("Burton" OR "8th Ave" OR "Commerce" OR "Wealthy" OR "Indian Village" OR "Eaglebrook" OR "Grand Central" OR "Sheldon")';
   var threads = GmailApp.search(query, 0, 50);
   if (threads.length === 0) return;
@@ -121,12 +152,14 @@ function processNewShowings_() {
     // Gmail bundles near-identical AppFolio subjects into one thread, so walk
     // every unread message, not just the last.
     var messages = threads[i].getMessages();
+    var unread = 0, notOurs = 0;
     for (var m = 0; m < messages.length; m++) {
       var message = messages[m];
       if (!message.isUnread()) continue;
+      unread++;
       // One showing failing must never block the ones behind it.
       try {
-        handleShowingMessage_(message, ctx);
+        if (handleShowingMessage_(message, ctx) === 'NOT_OURS') notOurs++;
       } catch (err) {
         logPreScreenError_('Showing email ' + message.getId() + ' (' + message.getSubject() + ') failed: ' + err +
           (err && err.stack ? ' | ' + err.stack : ''), null);
@@ -138,6 +171,16 @@ function processNewShowings_() {
         }
       }
     }
+    // Labels are per thread, so label only when every unread message in it
+    // was someone else's showing. A thread holding one of ours stays visible.
+    if (unread > 0 && notOurs === unread) {
+      try {
+        ctx.skipLabel = ctx.skipLabel || GmailApp.getUserLabelByName(SKIP_LABEL) || GmailApp.createLabel(SKIP_LABEL);
+        threads[i].addLabel(ctx.skipLabel);
+      } catch (e) {
+        Logger.log('skip label failed: ' + e); // harmless: the thread is just read again next minute
+      }
+    }
   }
 }
 
@@ -146,7 +189,7 @@ function handleShowingMessage_(message, ctx) {
   if (known.ids[message.getId()]) { message.markRead(); return; }
 
   var showing = parseShowingEmail_(message);
-  if (!showing) return; // not one of our properties — leave it alone
+  if (!showing) return 'NOT_OURS'; // not one of our properties — leave it unread
 
   if (!showing.start) {
     // Deterministic — retrying won't help. Hand it over once.
