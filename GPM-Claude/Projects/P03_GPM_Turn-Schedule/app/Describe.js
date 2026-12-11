@@ -138,7 +138,10 @@ function textToHtml_(text) {
   return text.split('\n\n').map(function (block) {
     if (block === '---- Not for the work order ----') return '<hr>';
     return '<p>' + block.split('\n').map(function (l) {
-      return esc(l).replace(/https:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '">' + u + '</a>'; });
+      // 2026-12-11 Matt: no Maps links on addresses. Gmail auto-links "445 Knapp St NE"; a zero-width space after the
+      // house number (HTML part only; text part + app copy buttons untouched) breaks its address detection.
+      var h = esc(l).replace(/\b(\d+[A-Za-z]?) (?=[A-Z][A-Za-z]* )/g, '$1&#8203; ');
+      return h.replace(/https:\/\/[^\s<]+/g, function (u) { return '<a href="' + u + '">' + u + '</a>'; });
     }).join('<br>') + '</p>';
   }).join('\n');
 }
