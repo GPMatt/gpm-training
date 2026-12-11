@@ -30,7 +30,7 @@ var REQUIRED_ENTRY_KEYS = 2;
 var TEAM_TO = ['jason@greenpropertymgt.com', 'spencer@greenpropertymgt.com'];
 var TEAM_CC = ['matt@greenpropertymgt.com'];
 
-// 2026-12-09 Matt: every email to Jason / Spencer links to THIS turn, opened on its Scope tab (LIVE /exec URL, same as
+// 2026-12-09 Matt: every email to Jason / Spencer links to THIS turn, opened on its Schedule tab (Matt 2026-12-11; was Scope) (LIVE /exec URL, same as
 // app/README.md; clasp deploy -i keeps it fixed). App.html boot reads ?turn=&tab=. textToHtml_ makes the link clickable.
 var APP_URL = 'https://script.google.com/a/macros/greenpropertymgt.com/s/AKfycbxSZWNz1j-XJGdB8AIuU9dopXVzlDAKZQKDZkXdVGO0Cu6tK73o3zL5hrmlplaXS0KZWA/exec';
 // 2026-12-09: a GitHub Pages forwarder (GPMatt/gpm-turns) was tried to dodge Gmail's "Redirect Notice"; the notice still
@@ -38,11 +38,11 @@ var APP_URL = 'https://script.google.com/a/macros/greenpropertymgt.com/s/AKfycbx
 var LINK_URL = APP_URL;
 function turnLink(turn) {
   var id = String((turn && turn.id) || '');
-  return /^[0-9a-f-]{36}$/i.test(id) ? LINK_URL + '?turn=' + id + '&tab=scope' : LINK_URL;
+  return /^[0-9a-f-]{36}$/i.test(id) ? LINK_URL + '?turn=' + id + '&tab=schedule' : LINK_URL;
 }
 function appLinked_(text, turn) {
   var url = turnLink(turn);
-  return String(text || '').replace(/\s+$/, '') + '\n\n' + (url === LINK_URL ? 'Turn schedule: ' : 'Open this turn (scope): ') + url;
+  return String(text || '').replace(/\s+$/, '') + '\n\n' + (url === LINK_URL ? 'Turn schedule: ' : 'Open this turn (schedule): ') + url;
 }
 
 /**

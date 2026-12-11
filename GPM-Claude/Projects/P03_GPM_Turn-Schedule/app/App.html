@@ -2360,7 +2360,7 @@ tr.miss td{background:var(--red-soft)}
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
 
   // ---------- boot ----------
-  // 2026-12-09: email links open one turn: <url>?turn=<id>&tab=scope (turnLink in Describe.js).
+  // 2026-12-09: email links open one turn: <url>?turn=<id>&tab=schedule (turnLink in Describe.js; Scope until 2026-12-11).
   function openFromLink() {
     if (!(window.google && google.script && google.script.url)) return;
     google.script.url.getLocation(function (loc) {
@@ -2371,7 +2371,7 @@ tr.miss td{background:var(--red-soft)}
       var tm = /tab=([a-z]+)/i.exec(raw); if (tm && !p.tab) p.tab = tm[1];
       if (!id) return;
       if (!turnById(id)) { toast('That turn is closed or archived, so it is not in the list.', true); return; }
-      var tab = ['schedule', 'scope', 'techprep', 'moveout'].indexOf(p.tab) !== -1 ? p.tab : 'scope';
+      var tab = ['schedule', 'scope', 'techprep', 'moveout'].indexOf(p.tab) !== -1 ? p.tab : 'schedule';
       if (tab === 'scope') loadProps();
       go('turn', { turnId: id, tab: tab });
     });
