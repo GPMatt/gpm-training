@@ -17,6 +17,7 @@ priority order (set by Matt), not numeric order.
 7. Meta Ad Campaign
 8. AI class for GPM Staff
 9. New Tech Onboarding
+10. New Hire Onboarding and Offboarding (should be linked to the Property Directory)
 
 List reset by Matt 2026-11-16: all earlier items removed and numbering
 restarted at 1. Numbers stay stable from here on.
