@@ -202,6 +202,13 @@ function pmAppInit() {
   };
 }
 
+// The page calls this while the PM is still picking a property, so the AppFolio
+// listings are already in the cache when they do.
+function pmAppWarm() {
+  try { fetchAllListings_(); } catch (e) { console.warn('pmAppWarm: ' + e.message); }
+  return true;
+}
+
 // Current saved row + live units + preview.
 function pmAppLoad(name) {
   var profiles = loadProfiles_();
@@ -247,9 +254,10 @@ function pmAppSave(name, edits) {
     var who = currentUser_() || 'unknown';
     var when = new Date();
     var changes = [];
+    var current = sheet.getRange(r, 1, 1, sheet.getLastColumn()).getValues()[0]; // the row in one read
     APP_FIELDS.forEach(function (f) {
       if (!(f in clean.values) || !col[f]) return;
-      var before = sheet.getRange(r, col[f]).getValue();
+      var before = current[col[f] - 1];
       var after = clean.values[f];
       if (f === VOTE_COL ? (before === true || String(before).toUpperCase() === 'TRUE') === after : sameValue_(before, after)) return;
       sheet.getRange(r, col[f]).setValue(after);

@@ -28,7 +28,8 @@ function fetchAllListings_() {
     if (res.getResponseCode() !== 200) throw new Error('Listings page ' + LISTING_ACCOUNTS[i] + ' returned ' + res.getResponseCode());
     all = all.concat(parseListingsPage_(LISTING_ACCOUNTS[i], res.getContentText()));
   });
-  cache.put('listings_v1', JSON.stringify(all), LISTINGS_CACHE_SECONDS);
+  // Google refuses a cache entry over 100 KB. That must not stop a lead reply: go on without the cache.
+  try { cache.put('listings_v1', JSON.stringify(all), LISTINGS_CACHE_SECONDS); } catch (e) { console.warn('Listings not cached: ' + e.message); }
   return all;
 }
 
@@ -76,9 +77,10 @@ function showingSlots_(listings) {
 function showingCheck_(listings, force) {
   var cache = CacheService.getScriptCache();
   var result = {};
+  var hits = force || !listings.length ? {} : cache.getAll(listings.map(function (l) { return 'showbtn3_' + l.uid; }));
   var todo = listings.filter(function (l) {
-    var hit = force ? null : cache.get('showbtn3_' + l.uid);
-    if (hit !== null) { result[l.uid] = JSON.parse(hit); return false; }
+    var hit = hits['showbtn3_' + l.uid];
+    if (hit) { result[l.uid] = JSON.parse(hit); return false; }
     return true;
   });
   if (!todo.length) return result;
@@ -92,6 +94,7 @@ function showingCheck_(listings, force) {
     });
   });
   var res = UrlFetchApp.fetchAll(requests);
+  var fresh = {};
   todo.forEach(function (l, i) {
     var page = res[2 * i], api = res[2 * i + 1];
     var r = { v: -1, why: '', first: '' };
@@ -113,8 +116,9 @@ function showingCheck_(listings, force) {
       } catch (e) { r.why = 'Calendar check gave an unreadable answer'; }
     }
     result[l.uid] = r;
-    cache.put('showbtn3_' + l.uid, JSON.stringify(r), SLOTS_CACHE_SECONDS);
+    fresh['showbtn3_' + l.uid] = JSON.stringify(r);
   });
+  cache.putAll(fresh, SLOTS_CACHE_SECONDS);
   return result;
 }
 

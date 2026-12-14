@@ -179,6 +179,7 @@ google.script.run.withSuccessHandler(function (init) {
   who.innerHTML = '<option value="">Choose your name…</option>' + init.pms.map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('');
   var me = init.pms.filter(function (p) { return p.email && p.email.toLowerCase() === String(init.user).toLowerCase(); })[0];
   if (me) { who.value = me.name; fillProps(); }
+  google.script.run.pmAppWarm();
 }).withFailureHandler(fail('topMsg')).pmAppInit();
 
 $('who').onchange = fillProps;
@@ -195,9 +196,10 @@ function fillProps() {
 $('prop').onchange = function () {
   if (S.dirty && !confirm('You have unsaved changes. Switch property and lose them?')) { $('prop').value = S.view ? S.view.name : ''; return; }
   var name = $('prop').value;
-  if (!name) { $('work').style.display = 'none'; return; }
+  if (!name) { $('work').style.display = 'none'; msg('topMsg'); return; }
   msg('topMsg', 'warn', '<span class="spinner"></span>Loading ' + esc(name) + ' and its live units…');
-  google.script.run.withSuccessHandler(function (v) { msg('topMsg'); $('work').style.display = 'grid'; msg('formMsg'); showView(v, true); })
+  // Switched again before this one loaded: ignore the late answer.
+  google.script.run.withSuccessHandler(function (v) { if ($('prop').value !== name) return; msg('topMsg'); $('work').style.display = 'grid'; msg('formMsg'); showView(v, true); })
     .withFailureHandler(fail('topMsg')).pmAppLoad(name);
 };
 
