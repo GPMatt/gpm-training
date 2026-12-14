@@ -131,7 +131,13 @@ function pad_(n) { return (n < 10 ? '0' : '') + n; }
 // ---------------------------------------------------------------- Web app
 
 function doGet() {
-  return HtmlService.createTemplateFromFile('Index').evaluate()
+  var t = HtmlService.createTemplateFromFile('Index');
+  // The calendar ships inside the page, so it draws at once. If the Sheet can't be read
+  // right now the page still opens and asks for it itself.
+  var a = null;
+  try { a = getAvailability(); } catch (e) { console.error('doGet availability: ' + e.message); }
+  t.availabilityJson = JSON.stringify(a).replace(/</g, '\\u003c');
+  return t.evaluate()
     .setTitle('Prairie Winds Clubhouse Reservation')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
@@ -259,10 +265,23 @@ function submitBooking(p) {
     lock.releaseLock();
   }
 
-  sendResidentConfirmation_(booking);
-  sendStaffNotice_(booking);
-  return { id: booking['Booking ID'], fee: fee, deposit: CONFIG.DEPOSIT, slot: booking['Slot'],
+  // The booking is in the Sheet by now. An email problem must not tell the resident it
+  // failed: they would try again and be told their own slot is taken.
+  var emailed = sendSafely_('resident confirmation', sendResidentConfirmation_, booking);
+  sendSafely_('staff notice', sendStaffNotice_, booking);
+  return { emailed: emailed, id: booking['Booking ID'], fee: fee, deposit: CONFIG.DEPOSIT, slot: booking['Slot'],
            date: prettyDate_(p.date), start: booking['Start'], end: booking['End'] };
+}
+
+/** Two tries. A failure is logged and returned, never thrown. */
+function sendSafely_(what, send, booking) {
+  for (var i = 0; i < 2; i++) {
+    try { send(booking); return true; } catch (e) {
+      console.error(booking['Booking ID'] + ' ' + what + ' email failed: ' + e.message);
+      if (i === 0) Utilities.sleep(1000);
+    }
+  }
+  return false;
 }
 
 function clean_(v) {

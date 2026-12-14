@@ -254,7 +254,8 @@
     google.script.run
       .withSuccessHandler(function (r) {
         $('form').classList.add('hidden'); $('done').classList.remove('hidden');
-        $('doneText').textContent = r.date + ', ' + r.slot.toLowerCase() + ' (' + r.start + ' to ' + r.end + '). $' + r.fee + ' usage fee + $' + r.deposit + ' deposit will be charged to your AppFolio tenant ledger. Booking ID ' + r.id + '.';
+        $('doneText').textContent = r.date + ', ' + r.slot.toLowerCase() + ' (' + r.start + ' to ' + r.end + '). $' + r.fee + ' usage fee + $' + r.deposit + ' deposit will be charged to your AppFolio tenant ledger. Booking ID ' + r.id + '.' +
+          (r.emailed === false ? ' We could not send your confirmation email, so please take a screenshot of this page.' : '');
         window.scrollTo(0, 0);
       })
       .withFailureHandler(function (err) {
@@ -265,13 +266,15 @@
       .submitBooking(p);
   }
 
+  function show(a) {
+    A = a;
+    if (!view) view = { y: +a.today.slice(0, 4), m: +a.today.slice(5, 7) - 1 };
+    draw();
+    if (selDate && openSlots(selDate).indexOf(selSlot) < 0) pickDate(selDate);
+  }
+
   function load() {
-    google.script.run.withSuccessHandler(function (a) {
-      A = a;
-      if (!view) view = { y: +a.today.slice(0, 4), m: +a.today.slice(5, 7) - 1 };
-      draw();
-      if (selDate && openSlots(selDate).indexOf(selSlot) < 0) pickDate(selDate);
-    }).withFailureHandler(function () { $('grid').innerHTML = '<div class="dow">Could not load availability. Please refresh.</div>'; }).getAvailability();
+    google.script.run.withSuccessHandler(show).withFailureHandler(function () { $('grid').innerHTML = '<div class="dow">Could not load availability. Please refresh.</div>'; }).getAvailability();
   }
 
   $('prev').onclick = function () { view.m--; if (view.m < 0) { view.m = 11; view.y--; } draw(); };
@@ -280,7 +283,8 @@
     r.onchange = function () { $('alcoholBlock').classList.toggle('hidden', alcohol() !== 'Yes'); };
   });
   $('submit').onclick = submit;
-  load();
+  var first = <?!= availabilityJson ?>; // put in the page by doGet (null if the Sheet couldn't be read)
+  if (first) show(first); else load();
 </script>
 </body>
 </html>
