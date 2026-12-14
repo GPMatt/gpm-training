@@ -37,16 +37,39 @@ function include(name) { return HtmlService.createHtmlOutputFromFile(name).getCo
 
 // ---------- Supabase ----------
 
-function sb_(method, path, body, prefer) {
+function sbRequest_(method, path, body, prefer) {
   var props = PropertiesService.getScriptProperties();
   var url = props.getProperty('SUPABASE_URL'), key = props.getProperty('SUPABASE_SERVICE_KEY');
   if (!url || !key) throw new Error('Setup needed: SUPABASE_URL and SUPABASE_SERVICE_KEY Script Properties are not set.');
   var opts = {
-    method: method, muteHttpExceptions: true,
+    url: url.replace(/\/$/, '') + '/rest/v1/' + path, method: method, muteHttpExceptions: true,
     headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json', Prefer: prefer || 'return=representation' }
   };
   if (body !== undefined) opts.payload = JSON.stringify(body);
-  var resp = UrlFetchApp.fetch(url.replace(/\/$/, '') + '/rest/v1/' + path, opts);
+  return opts;
+}
+
+/** A READ that hits a brief outage (no connection, 429, 5xx) is tried once more. Writes are never repeated. */
+function sb_(method, path, body, prefer) {
+  var opts = sbRequest_(method, path, body, prefer), resp;
+  try { resp = UrlFetchApp.fetch(opts.url, opts); } catch (e) { if (method !== 'get') throw e; }
+  if (method === 'get' && (!resp || resp.getResponseCode() === 429 || resp.getResponseCode() >= 500)) {
+    Utilities.sleep(500);
+    resp = UrlFetchApp.fetch(opts.url, opts);
+  }
+  return sbParse_(resp);
+}
+
+/** Several reads at the same time; any that fails is re-read on its own by sb_. */
+function sbGetAll_(paths) {
+  var resps;
+  try { resps = UrlFetchApp.fetchAll(paths.map(function (p) { return sbRequest_('get', p); })); } catch (e) { resps = []; }
+  return paths.map(function (p, i) {
+    return resps[i] && resps[i].getResponseCode() === 200 ? sbParse_(resps[i]) : sb_('get', p);
+  });
+}
+
+function sbParse_(resp) {
   var code = resp.getResponseCode(), text = resp.getContentText();
   if (code < 200 || code >= 300) throw new Error('Database error ' + code + ': ' + text.slice(0, 300));
   return text ? JSON.parse(text) : null;
@@ -59,12 +82,14 @@ function userEmail_() {
 // ---------- API (called from the browser with google.script.run) ----------
 
 function apiBoot() {
-  var settingsRows = sb_('get', 'p03_turn_settings?id=eq.config&select=value');
-  var turns = sb_('get', 'p03_turns?archived=eq.false&select=*&order=move_out_date.asc.nullslast');
+  var r = sbGetAll_(['p03_turn_settings?id=eq.config&select=value', 'p03_turns?archived=eq.false&select=*&order=move_out_date.asc.nullslast']);
+  var settingsRows = r[0], turns = r[1];
   return { user: userEmail_(), settings: settingsRows.length ? settingsRows[0].value : null, turns: turns };
 }
 
-function apiSaveTurn(turn) {
+/** laterCalendar = true: the page calls apiSyncCalendar itself right after, so a save doesn't wait for Google Calendar. */
+function apiSaveTurn(turn, laterCalendar) {
+  var done = function (row) { return laterCalendar === true ? row : withCalendar_(row); };
   var row = {};
   TURN_COLS.forEach(function (c) { if (turn[c] !== undefined) row[c] = turn[c] === '' ? null : turn[c]; });
   row.updated_by = userEmail_();
@@ -72,20 +97,23 @@ function apiSaveTurn(turn) {
   if (!turn.id) {
     if (!row.property_label) throw new Error('Pick a property first.');
     row.created_by = row.updated_by;
-    return withCalendar_(sb_('post', 'p03_turns', row)[0]);
+    return done(sb_('post', 'p03_turns', row)[0]);
   }
   var out = sb_('patch', 'p03_turns?id=eq.' + encodeURIComponent(turn.id), row);
   if (!out.length) throw new Error('Turn not found (it may have been deleted).');
-  return withCalendar_(out[0]);
+  return done(out[0]);
 }
+
+/** Puts one turn's SAVED dates on the calendar. Returns '' or what went wrong. */
+function apiSyncCalendar(id) { return syncCalendarSafe_({ id: id }, true); }
 
 /** One turn, fresh from Supabase (the client re-reads it when a tab opens, so edits from another phone show up). */
 /** Tech calendar data (read only): open turns trimmed to what a tech needs (techTurn_ in Describe.js). */
 function apiTechBoot() {
-  var settingsRows = sb_('get', 'p03_turn_settings?id=eq.config&select=value');
-  var settings = settingsRows.length ? settingsRows[0].value || {} : {};
-  var turns = sb_('get', 'p03_turns?archived=eq.false&select=id,property_label,unit_label,af_wo_number,move_out_date,' +
-    'rent_ready_date,scope,tech_prep,steps&order=move_out_date.asc.nullslast');
+  var r = sbGetAll_(['p03_turn_settings?id=eq.config&select=value',
+    'p03_turns?archived=eq.false&select=id,property_label,unit_label,af_wo_number,move_out_date,' +
+    'rent_ready_date,scope,tech_prep,steps&order=move_out_date.asc.nullslast']);
+  var settings = r[0].length ? r[0][0].value || {} : {}, turns = r[1];
   return { techProperties: settings.techProperties || null, turns: turns.map(function (t) { return techTurn_(t, settings); }),
     at: new Date().toISOString() };
 }
@@ -360,11 +388,16 @@ function detroitDate_(s) { return Utilities.parseDate(s.length > 10 ? s : s + ' 
  * Upserts one event per step + rent ready on automation@'s calendar. Mapping stepKey -> {id, h} lives in
  * Script Property cal_<turnId> (not in the turn row, so a client save can't clobber it). Unchanged events
  * (same hash) are skipped unless force. Archived turn = delete all + the key.
+ * reread: take the turn from the database once it is this call's turn, so syncs that queued up all write the newest dates.
  */
-function syncTurnCalendar_(turn, settings, force) {
+function syncTurnCalendar_(turn, settings, force, reread) {
   if (!turn || !turn.id) return;
   var lock = LockService.getScriptLock();
-  lock.waitLock(20000);
+  lock.waitLock(30000);
+  if (reread) {
+    try { turn = apiTurn(turn.id); } catch (e) { lock.releaseLock(); throw e; }
+    if (!turn) { lock.releaseLock(); return; }
+  }
   var props = PropertiesService.getScriptProperties(), pk = 'cal_' + turn.id;
   var map = JSON.parse(props.getProperty(pk) || '{}');
   try {
@@ -410,9 +443,9 @@ function cachedSettings_() {
 }
 
 /** Calendar sync that never fails a save: returns '' or the error message (also logged). */
-function syncCalendarSafe_(turn) {
+function syncCalendarSafe_(turn, reread) {
   try {
-    syncTurnCalendar_(turn, cachedSettings_(), false);
+    syncTurnCalendar_(turn, cachedSettings_(), false, reread);
     return '';
   } catch (e) {
     console.error('Calendar sync failed for turn ' + (turn && turn.id) + ': ' + e.message);

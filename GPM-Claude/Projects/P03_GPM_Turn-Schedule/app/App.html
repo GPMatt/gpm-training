@@ -441,22 +441,25 @@ tr.miss td{background:var(--red-soft)}
 
   function queueSave(t) {
     recompute(t);
+    if (S.queued && S.queued !== t) saveNow(S.queued).catch(function () {}); // another turn was still waiting: save it now, don't drop it
+    S.queued = t;
     S.saveMsg = 'Saving…'; S.saveErr = false; paintSave();
     clearTimeout(S.saveTimer);
-    S.saveTimer = setTimeout(function () { saveNow(t); }, 900);
+    S.saveTimer = setTimeout(function () { saveNow(t).catch(function () {}); }, 900); // saveNow already showed the error
   }
 
+  /** Saves go one at a time, each with the turn as it is when it is sent: an older save can't land on top of a newer
+   *  one, and a new turn can't be created twice. */
+  var saveChain = Promise.resolve();
   function saveNow(t) {
+    if (S.queued === t) { clearTimeout(S.saveTimer); S.queued = null; }
     S.saving++;
-    return call('apiSaveTurn', payload(t)).then(function (row) {
+    var p = saveChain.then(function () { return call('apiSaveTurn', payload(t), true); }).then(function (row) {
       S.saving--;
       t.updated_at = row.updated_at;
-      if (row.calendarError && !S.calWarned) { // the save worked; only the Calendar sync failed. Once per session, after the save toast.
-        S.calWarned = true;
-        setTimeout(function () { toast('Saved. Calendar not updated: ' + String(row.calendarError).slice(0, 90), 'warn'); }, 2300);
-      }
       if (!t.id) t.id = row.id;
-      S.saveMsg = 'Saved ' + nowTime(); S.saveErr = false; paintSave();
+      syncCalendar(t.id);
+      if (!S.saving && !S.queued) { S.saveMsg = 'Saved ' + nowTime(); S.saveErr = false; paintSave(); }
       return t;
     }, function (e) {
       S.saving--;
@@ -464,6 +467,25 @@ tr.miss td{background:var(--red-soft)}
       toast('Could not save. ' + e.message, true);
       throw e;
     });
+    saveChain = p.catch(function () {});
+    return p;
+  }
+
+  /** Google Calendar catches up after the save. One sync per turn at a time; changes made meanwhile get one more. */
+  var calBusy = {};
+  function syncCalendar(id) {
+    if (calBusy[id]) { calBusy[id] = 'again'; return; }
+    calBusy[id] = 'on';
+    var done = function (err) {
+      var again = calBusy[id] === 'again';
+      delete calBusy[id];
+      if (again) { syncCalendar(id); return; }
+      if (err && !S.calWarned) { // the save worked; only the Calendar failed. Once per session, after the save toast.
+        S.calWarned = true;
+        setTimeout(function () { toast('Saved. Calendar not updated: ' + String(err).slice(0, 90), 'warn'); }, 2300);
+      }
+    };
+    call('apiSyncCalendar', id).then(done, function (e) { done(e.message); });
   }
 
   function paintSave() {
@@ -472,7 +494,7 @@ tr.miss td{background:var(--red-soft)}
   }
 
   window.addEventListener('beforeunload', function (e) {
-    if (S.saving || S.saveTimer && S.saveMsg === 'Saving…' || S.formDirty) { e.preventDefault(); e.returnValue = ''; }
+    if (S.saving || S.queued || S.formDirty) { e.preventDefault(); e.returnValue = ''; }
   });
 
   function pushUndo(t) {
@@ -575,7 +597,7 @@ tr.miss td{background:var(--red-soft)}
     call('apiTurn', id).then(function (row) {
       var t = turnById(id);
       if (!row || !t || row.updated_at === t.updated_at) return;
-      if (S.formDirty || S.saving || S.saveMsg === 'Saving…') return;
+      if (S.formDirty || S.saving || S.queued) return;
       var fresh = prepTurn(row);
       S.turns = S.turns.map(function (x) { return x.id === id ? fresh : x; });
       if (S.view === 'turn' && S.turnId === id) { S.formKey = null; render(); }

@@ -83,9 +83,9 @@ const mock = `<script>
       if(!t.id){ t.id = 'turn-' + Math.random().toString(36).slice(2,8); db.turns.push(t); }
       else { db.turns = db.turns.map(function(x){ return x.id===t.id ? t : x; }); }
       persist();
-      // localStorage.mockCalendarError = 'msg' makes every save report a Calendar sync failure (the save itself works)
-      var ce = localStorage.getItem('mockCalendarError'); if (ce) { t = JSON.parse(JSON.stringify(t)); t.calendarError = ce; }
       return t; },
+    // localStorage.mockCalendarError = 'msg' makes every Calendar sync fail (the save itself works)
+    apiSyncCalendar: function(){ return localStorage.getItem('mockCalendarError') || ''; },
     apiArchiveTurn: function(id){ db.turns.forEach(function(t){ if(t.id===id) t.archived=true; }); persist(); return {}; },
     apiSaveSettings: function(v){ db.settings = v; localStorage.setItem('mockSettings', JSON.stringify(v)); return v; },
     // 2026-11-23 tickler mock: 547 Cherry 5A move-out 2 days later than the app + a move-in; 600 Lyon (house) move-in differs;

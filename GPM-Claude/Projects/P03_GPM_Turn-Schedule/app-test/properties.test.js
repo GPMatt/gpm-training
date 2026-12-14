@@ -15,6 +15,7 @@ function env(opts) {
   const ctx = {
     console: { log() {}, error: m => errors.push(String(m)) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => ({ SUPABASE_URL: 'https://x.supabase.co/', SUPABASE_SERVICE_KEY: 'k' })[k] }) },
+    Utilities: { sleep() {} },
     CacheService: { getScriptCache: () => ({
       get: k => (k in store ? store[k] : null),
       put: (k, v, s) => { store[k] = v; puts.push({ k, s }); },
@@ -73,6 +74,36 @@ t('dim_property read failure still throws (client shows "Could not load properti
   const e = env({ archived: [] });
   e.ctx.UrlFetchApp.fetch = () => ({ getResponseCode: () => 503, getContentText: () => 'down' });
   assert.throws(() => e.ctx.apiProperties(), /Database error 503/);
+});
+
+t('a read that fails once is tried again; a write never is', () => {
+  const e = env({ archived: [] });
+  let calls = 0;
+  e.ctx.UrlFetchApp.fetch = () => { calls++; return { getResponseCode: () => calls === 1 ? 503 : 200, getContentText: () => '[{"id":1}]' }; };
+  assert.equal(e.ctx.apiTurn('x').id, 1);
+  assert.equal(calls, 2);
+  calls = 0;
+  assert.throws(() => e.ctx.sb_('post', 'p03_turns', {}), /Database error 503/);
+  assert.equal(calls, 1);
+});
+
+t('apiBoot reads both tables at once, and re-reads only the one that failed', () => {
+  const e = env({ archived: [] });
+  const single = [], ok = b => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify(b) });
+  e.ctx.UrlFetchApp.fetchAll = rs => { assert.equal(rs.length, 2); return [ok([{ value: { a: 1 } }]), { getResponseCode: () => 500, getContentText: () => '' }]; };
+  e.ctx.UrlFetchApp.fetch = url => { single.push(url); return ok([{ id: 't1' }]); };
+  const r = e.ctx.apiBoot();
+  assert.equal(JSON.stringify([r.settings, r.turns]), '[{"a":1},[{"id":"t1"}]]');
+  assert.equal(single.length, 1);
+});
+
+t('apiSaveTurn: calendar is left to the page only when asked', () => {
+  const e = env({ archived: [] });
+  let synced = 0;
+  e.ctx.syncCalendarSafe_ = () => { synced++; return ''; };
+  e.ctx.UrlFetchApp.fetch = () => ({ getResponseCode: () => 200, getContentText: () => '[{"id":"t1"}]' });
+  e.ctx.apiSaveTurn({ id: 't1', stage: 'ready' }, true); assert.equal(synced, 0);
+  e.ctx.apiSaveTurn({ id: 't1', stage: 'ready' }); assert.equal(synced, 1);
 });
 
 console.log(n + ' tests passed');
