@@ -19,6 +19,7 @@ priority order (set by Matt), not numeric order.
 9. New Tech Onboarding
 10. New Hire Onboarding and Offboarding (should be linked to the Property Directory)
 11. Integrate Workspace Events API to reduce Google Apps Script runtime (event-driven triggers instead of polling)
+12. Replace the P12 CC receipt submission Google Form with an AppSheet app (delicate: must keep onFormSubmit filing into Current Statement/<address>/ intact; build alongside, don't cut over mid-cycle)
 
 List reset by Matt 2026-11-16: all earlier items removed and numbering
 restarted at 1. Numbers stay stable from here on.
