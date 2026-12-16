@@ -1,0 +1,32 @@
+<svg class="scene" viewBox="0 0 600 460" role="img" aria-label="Fine-line architectural drawing of a stately two-storey house with arched windows, flanking wings and topiaries">
+      <rect width="600" height="460" fill="var(--soft)"/>
+      <circle class="sun" cx="462" cy="112" r="48" fill="var(--pale)" opacity=".75"/>
+      <path class="ln thin" d="M430 86l7 5 7-5M452 72l5 4 5-4"/>
+      <path class="ln thin" d="M20 318C60 300 90 306 120 300S190 296 230 302 330 296 380 300 470 294 520 304 570 300 580 306"/>
+      <path class="ln" d="M64 390V300"/><ellipse class="ln" cx="64" cy="252" rx="44" ry="60" fill="#e1ead3"/><path class="ln thin" d="M64 300l-14-22M64 286l12-18"/>
+      <path class="ln" d="M548 390V318"/><ellipse class="ln" cx="548" cy="282" rx="32" ry="44" fill="#e1ead3"/>
+      <rect class="ln draw" x="110" y="270" width="90" height="120" fill="#fff"/><path class="ln" d="M104 270H206M110 256H200"/><path class="ln thin" d="M116 258V270"/><path class="ln thin" d="M128 258V270"/><path class="ln thin" d="M140 258V270"/><path class="ln thin" d="M152 258V270"/><path class="ln thin" d="M164 258V270"/><path class="ln thin" d="M176 258V270"/><path class="ln thin" d="M188 258V270"/><path class="ln thin" d="M200 258V270"/><g class="rent"><path class="win ln" d="M126 352V311.0A11.0 11.0 0 0 1 148 311.0V352Z"/><path class="ln thin" d="M137.0 300V352M126 331.5H148"/><path class="win ln" d="M162 352V311.0A11.0 11.0 0 0 1 184 311.0V352Z"/><path class="ln thin" d="M173.0 300V352M162 331.5H184"/></g>
+      <rect class="ln draw" x="400" y="270" width="90" height="120" fill="#fff"/><path class="ln" d="M394 270H496M400 256H490"/><path class="ln thin" d="M406 258V270"/><path class="ln thin" d="M418 258V270"/><path class="ln thin" d="M430 258V270"/><path class="ln thin" d="M442 258V270"/><path class="ln thin" d="M454 258V270"/><path class="ln thin" d="M466 258V270"/><path class="ln thin" d="M478 258V270"/><path class="ln thin" d="M490 258V270"/><g class="rent"><path class="win ln" d="M416 352V311.0A11.0 11.0 0 0 1 438 311.0V352Z"/><path class="ln thin" d="M427.0 300V352M416 331.5H438"/><path class="win ln" d="M452 352V311.0A11.0 11.0 0 0 1 474 311.0V352Z"/><path class="ln thin" d="M463.0 300V352M452 331.5H474"/></g>
+      <rect class="ln" x="248" y="94" width="16" height="32" fill="#fff"/><rect class="ln" x="336" y="94" width="16" height="32" fill="#fff"/>
+      <path class="ln draw" d="M186 180L236 120H364L414 180Z" fill="var(--stone)"/>
+      <path class="ln thin" d="M206 168H394M222 150H378M238 132H362"/>
+      <rect class="ln draw" x="200" y="180" width="200" height="210" fill="#fff"/>
+      <path class="ln" d="M190 180H410"/><path class="ln thin" d="M200 188H400M200 270H400"/>
+      <g class="own">
+      <rect class="win ln" x="212" y="200" width="30" height="46"/><path class="ln thin" d="M227.0 200V246M212 223.0H242"/><path class="ln" d="M208 249H246"/>
+      <rect class="win ln" x="246" y="200" width="30" height="46"/><path class="ln thin" d="M261.0 200V246M246 223.0H276"/><path class="ln" d="M242 249H280"/>
+      <rect class="win ln" x="324" y="200" width="30" height="46"/><path class="ln thin" d="M339.0 200V246M324 223.0H354"/><path class="ln" d="M320 249H358"/>
+      <rect class="win ln" x="358" y="200" width="30" height="46"/><path class="ln thin" d="M373.0 200V246M358 223.0H388"/><path class="ln" d="M354 249H392"/>
+      <path class="win ln" d="M288 246V210.0A12.0 12.0 0 0 1 312 210.0V246Z"/><path class="ln thin" d="M300.0 198V246M288 228.0H312"/>
+      <rect class="win ln" x="212" y="292" width="30" height="46"/><path class="ln thin" d="M227.0 292V338M212 315.0H242"/><path class="ln" d="M208 341H246"/>
+      <rect class="win ln" x="246" y="292" width="30" height="46"/><path class="ln thin" d="M261.0 292V338M246 315.0H276"/><path class="ln" d="M242 341H280"/>
+      <rect class="win ln" x="324" y="292" width="30" height="46"/><path class="ln thin" d="M339.0 292V338M324 315.0H354"/><path class="ln" d="M320 341H358"/>
+      <rect class="win ln" x="358" y="292" width="30" height="46"/><path class="ln thin" d="M373.0 292V338M358 315.0H388"/><path class="ln" d="M354 341H392"/>
+      </g>
+      <path class="ln" d="M268 296L300 276L332 296Z" fill="#fff"/><path class="ln" d="M270 300H330M274 300V380M326 300V380"/>
+      <path d="M282 380V318A18 18 0 0 1 318 318V380Z" fill="var(--ink)"/><circle cx="311" cy="350" r="2" fill="var(--lime)"/>
+      <rect class="ln" x="268" y="380" width="64" height="5" fill="#fff"/><rect class="ln" x="262" y="385" width="76" height="5" fill="#fff"/>
+      <circle class="ln" cx="256" cy="364" r="11" fill="#dbe8c6"/><rect class="ln" x="249" y="375" width="14" height="15" fill="#fff"/>
+      <circle class="ln" cx="344" cy="364" r="11" fill="#dbe8c6"/><rect class="ln" x="337" y="375" width="14" height="15" fill="#fff"/>
+      <path class="ln draw" d="M18 390H582"/><path class="ln thin" d="M292 390L258 460M308 390L342 460"/>
+      </svg>
