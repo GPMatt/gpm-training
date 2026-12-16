@@ -71,13 +71,15 @@ img{display:block;max-width:100%}
 .copy h1{font-size:clamp(48px,6.6vw,96px)}
 .copy p{color:var(--mute);max-width:34ch;margin-top:22px;font-size:clamp(17px,1.4vw,19px)}
 .acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
-.stage{--t:15vh;--r:var(--g);--b:9vh;--l:50vw;position:absolute;overflow:hidden;background:var(--soft);
-  top:calc(var(--t)*(1 - var(--e,0)));right:calc(var(--r)*(1 - var(--e,0)));bottom:calc(var(--b)*(1 - var(--e,0)));left:calc(var(--l)*(1 - var(--e,0)));border-radius:calc(6px*(1 - var(--e,0)))}
-.art{position:absolute;inset:0;transform:scale(calc(1.06 - var(--e,0)*.06))}
-.stage .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:clamp(0,calc((var(--e,0) - .03)*3.4),1);filter:saturate(clamp(0,calc((var(--e,0) - .18)*2.2),1.08)) brightness(clamp(1,calc(1.25 - var(--e,0)*.5),1.25))}
-.stage .scene{position:absolute;inset:0;width:100%;height:100%;opacity:clamp(0,calc(1 - (var(--e,0) - .4)*2.4),1);--lc:color-mix(in srgb,#fff clamp(0%,calc((var(--e,0) - .1)*260%),100%),var(--ink))}
-.scene .paper{fill:var(--soft);opacity:clamp(0,calc(1 - var(--e,0)*3.4),1)}
-.scene .fl{fill-opacity:clamp(0,calc(1 - var(--e,0)*3.4),1)}
+.stage{--t:15vh;--r:var(--g);--b:9vh;--l:50vw;--ft:84px;--fb:24px;--H:calc(100svh - var(--ft) - var(--fb));--W:min(calc(100vw - 2*var(--g)),calc(var(--H)*1.5));--fx:calc((100vw - var(--W))/2);
+  position:absolute;overflow:hidden;background:var(--soft);border-radius:6px;
+  top:calc(var(--t)*(1 - var(--e,0)) + var(--ft)*var(--e,0));bottom:calc(var(--b)*(1 - var(--e,0)) + var(--fb)*var(--e,0));
+  left:calc(var(--l)*(1 - var(--e,0)) + var(--fx)*var(--e,0));right:calc(var(--r)*(1 - var(--e,0)) + var(--fx)*var(--e,0))}
+.art{position:absolute;inset:0}
+.stage .photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:clamp(0,calc((var(--e,0) - .03)*4),1);filter:saturate(clamp(0,calc((var(--e,0) - .12)*2.6),1.05)) brightness(clamp(1,calc(1.25 - var(--e,0)*.6),1.25))}
+.stage .scene{position:absolute;inset:0;width:100%;height:100%;opacity:clamp(0,calc(1 - (var(--e,0) - .15)*3),1);--lc:color-mix(in srgb,#fff clamp(0%,calc((var(--e,0) - .06)*400%),100%),var(--ink))}
+.scene .paper{fill:var(--soft);opacity:clamp(0,calc(1 - var(--e,0)*4),1)}
+.scene .fl{fill-opacity:clamp(0,calc(1 - var(--e,0)*4),1)}
 .scene .ln{fill:none;stroke:var(--lc);stroke-width:1.3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .scene .thin{stroke-width:.8;opacity:.6}
 .scene .bld{fill:#fbfaf6}.scene .tree,.scene .hdg{fill:#edf3e4}.scene .sgn{fill:#f4ece4}.scene .stn{fill:#ecebe4}.scene .wn,.scene .win{fill:#fff;transition:fill .8s}
@@ -85,10 +87,10 @@ img{display:block;max-width:100%}
 .scene .draw{stroke-dasharray:1;stroke-dashoffset:1;animation:ink 3.2s .9s var(--ease) forwards}
 @keyframes ink{to{stroke-dashoffset:0}}
 .hero.lit .scene .win{fill:#f5e3a1}
-.stage .scrim{position:absolute;inset:0;background:linear-gradient(transparent 45%,rgba(10,14,4,.62));opacity:clamp(0,calc((var(--e,0) - .5)*2.2),1)}
-.cap{position:absolute;z-index:3;left:var(--g);right:var(--g);bottom:clamp(30px,8vh,80px);color:#fff;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:20px;opacity:clamp(0,calc((var(--e,0) - .72)*3.6),1);transform:translateY(calc((1 - var(--e,0))*40px))}
+.stage .scrim{position:absolute;inset:0;background:linear-gradient(transparent 50%,rgba(10,14,4,.6));opacity:clamp(0,calc((var(--e,0) - .55)*2.6),1)}
+.cap{position:absolute;z-index:3;left:clamp(20px,3vw,44px);right:clamp(20px,3vw,44px);bottom:clamp(20px,4vh,44px);color:#fff;display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:18px;opacity:clamp(0,calc((var(--e,0) - .7)*4),1);transform:translateY(calc(clamp(0,(.95 - var(--e,0))*4,1)*36px))}
 .cap .where{font-size:14px;letter-spacing:.02em;opacity:.85;margin-bottom:10px}
-.cap h2{font-size:clamp(40px,6vw,84px);max-width:12ch}
+.cap h2{font-size:clamp(34px,4.8vw,72px);max-width:12ch}
 .cue{position:absolute;z-index:3;left:50%;bottom:22px;width:1px;height:46px;background:var(--line);overflow:hidden;opacity:calc(1 - var(--e,0)*4)}
 .cue::after{content:"";position:absolute;inset:0;background:var(--ink);animation:cue 2.2s var(--ease) infinite}
 @keyframes cue{from{transform:translateY(-100%)}to{transform:translateY(100%)}}
@@ -97,7 +99,7 @@ img{display:block;max-width:100%}
   .copy h1{font-size:clamp(42px,11vw,64px)}
   .copy p{margin-top:12px}
   .acts{margin-top:20px}
-  .stage{--t:58vh;--b:3vh;--l:var(--g)}
+  .stage{--t:58vh;--b:3vh;--l:var(--g);--ft:16svh;--fb:12svh;--W:calc(100vw - 2*var(--g))}
 }
 @media (max-width:820px) and (max-height:700px){.copy p{display:none}}
 
@@ -234,6 +236,7 @@ img{display:block;max-width:100%}
           __OAK__
         </div>
         <div class="scrim"></div>
+        <div class="cap"><div><p class="where">The Oakwood Manor, Heritage Hill</p><h2>Kept like our <em>own.</em></h2></div><button class="pop lt" data-go="calc"><span>What would yours rent for?</span><span class="ar">&darr;</span></button></div>
       </div>
       <div class="copy">
         <h1>Homes, kept <em>beautifully.</em></h1>
@@ -243,7 +246,6 @@ img{display:block;max-width:100%}
           <button class="pop lt" data-go="rev"><span class="stars" data-stars></span><span>Why people stay</span></button>
         </div>
       </div>
-      <div class="cap"><div><p class="where">The Oakwood Manor, Heritage Hill</p><h2>Kept like our <em>own.</em></h2></div><button class="pop lt" data-go="calc"><span>What would yours rent for?</span><span class="ar">&darr;</span></button></div>
       <span class="cue" aria-hidden="true"></span>
     </div>
   </section>
