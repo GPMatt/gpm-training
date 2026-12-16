@@ -43,16 +43,16 @@ img{display:block;max-width:100%}
 #intro{position:fixed;inset:0;z-index:90;background:var(--soft);display:grid;place-items:center;transition:clip-path 1s var(--ease);clip-path:inset(0 0 0 0)}
 #intro.go{clip-path:inset(0 0 100% 0)}
 #intro div{display:flex;align-items:center;gap:clamp(12px,2vw,24px)}
-#intro img{width:clamp(44px,6vw,78px);opacity:0;animation:fadeup .9s .1s var(--ease) forwards}
-#intro b{font:600 clamp(64px,13vw,180px)/1 "Mona Sans",sans-serif;letter-spacing:.06em;color:transparent;background:url(img/loft.jpg) center/cover;-webkit-background-clip:text;background-clip:text;background-size:160%;animation:pan 1.8s var(--ease) forwards,fadeup .9s var(--ease) both}
-@keyframes pan{from{background-position:0 30%}to{background-position:100% 60%}}
+#intro img{width:clamp(44px,6vw,78px);mix-blend-mode:multiply;opacity:0;animation:fadeup .9s .1s var(--ease) forwards}
+#intro b{font:600 clamp(64px,13vw,180px)/1 "Mona Sans",sans-serif;letter-spacing:.06em;color:transparent;background:linear-gradient(100deg,#7fb536 0 30%,#a6d46a 40%,var(--pale) 46%,var(--ink) 58% 100%);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;animation:pan 1.3s .25s cubic-bezier(.65,0,.35,1) both,fadeup .9s var(--ease) both}
+@keyframes pan{from{background-position:100% 0}to{background-position:0 0}}
 @keyframes fadeup{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}
 
 /* ---------- header ---------- */
 .hd{position:fixed;inset:0 0 auto;z-index:50;display:flex;align-items:center;gap:clamp(14px,2.4vw,30px);padding:14px var(--g);transition:background .5s,box-shadow .5s,color .5s}
 .hd.solid{background:rgba(255,255,255,.86);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 1px 0 var(--line)}
 .lg{display:flex;align-items:center;gap:10px;margin-right:auto;font-weight:600;letter-spacing:.08em;font-size:15px}
-.lg img{width:28px}
+.lg img{width:28px;mix-blend-mode:multiply}
 .hd>a:not(.lg){font-size:15px;background:linear-gradient(currentColor,currentColor) 0 100%/0 1px no-repeat;transition:background-size .5s var(--ease)}
 .hd>a:not(.lg):hover{background-size:100% 1px}
 .hd .pop{min-height:42px;padding:0 18px;font-size:14px}
