@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Mona+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
+:root{color-scheme:light;
 --bg:light-dark(#ffffff,#0d1306);--ink:light-dark(#161F09,#eef5e3);--mute:light-dark(#56614b,#a8b598);
 --lime:#8CC63E;--pale:light-dark(#CEE7AC,#22321a);--soft:light-dark(#f3f9ea,#141d0b);
 --band:light-dark(#161F09,#1c2a10);--line:light-dark(rgba(22,31,9,.13),rgba(238,245,227,.14));
@@ -17,7 +17,7 @@
 --sky1:light-dark(#e4f2cf,#0f1a2a);--sky2:light-dark(#fbfdf6,#1d2b1a);--hillf:light-dark(#d5e9b6,#1d2c12);--hilln:light-dark(#b6d88a,#2a3f18);
 --wall:light-dark(#ffffff,#d9dfd0);--wall2:light-dark(#e3e8da,#9aa58c);--roof:#161F09;--win:light-dark(#cfe3f1,#2b3a4d);--glow:#ffe58a;
 --f-h:"Fraunces",Georgia,serif;--f-b:"Mona Sans","Helvetica Neue",Arial,sans-serif}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:80px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 var(--f-b);overflow-x:clip;-webkit-font-smoothing:antialiased}
@@ -39,8 +39,6 @@ header{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 8
 .hbar{max-width:1200px;margin:0 auto;padding:12px max(5vw,16px);display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:auto}
 .brand .mk{width:36px;height:40px;display:grid;place-items:center;border-radius:9px}
-:root[data-theme=dark] .brand .mk{background:#fff}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .brand .mk{background:#fff}}
 .brand img{width:30px;height:auto;display:block}
 .brand b{display:block;font:700 19px/1 var(--f-b);letter-spacing:.02em}
 .brand span{display:block;font:500 11.5px/1.2 var(--f-b);color:var(--mute);margin-top:3px}
