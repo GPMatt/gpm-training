@@ -17,6 +17,7 @@ function autoResponder_run_() {
   var threads = GmailApp.search(searchQuery);
   var jodyEmail = "Jody@greenpropertymgt.com";
   var tourLink = "https://selftours.butterflymx.com/victory-on-leonard";
+  var websiteLink = "https://www.victoryonleonard.com";
   var jodyTourLink = "https://greenproperty11.appfolio.com/listings/showings/new?listable_uid=8b49a2d3-2184-444f-852e-580551dcc0e6&source=Website";
   var senderName = "Victory Leasing Team";
   
@@ -39,20 +40,17 @@ function autoResponder_run_() {
         firstName = "there";
       }
 
-      var subject = "Victory on Leonard - Schedule your Tour";
+      var subject = "Victory on Leonard: schedule your tour";
       var htmlBody = `
-        Hello ${firstName},<br><br>
-        Welcome to Victory on Leonard. This is an exciting time to join us, currently we only have studios available to tour!<br><br>
+        Hi ${firstName},<br><br>
+        Thanks for your interest in Victory on Leonard. We have studios, one-bedrooms and two-bedrooms available.<br><br>
+        See prices, specials and open units, and book a self-guided tour any time:<br>
+        <a href="${websiteLink}">${websiteLink}</a><br><br>
         <strong><a href="${tourLink}">TOUR VICTORY ON LEONARD</a></strong><br><br>
-        Before you tour, here's what we screen for:<br>
-        - Gross income: 3x the monthly rent<br>
-        - Credit score: 625 or higher<br>
-        - No prior evictions<br>
-        - Clean rental history and background check<br><br>
-        If that's you, our address is 900 Leonard St NW, Grand Rapids, MI 49504. Schedule your self-guided tour above. Tours are available from 6 AM to 10 PM, 7 days a week. Units don't sit long. Grab your spot.<br><br>
-        If you prefer me to show you around the property myself, I'll reach out to you shortly.<br><br>
-        Thank you,<br>
-        Jody Betsch<br>
+        Rather have me show you around? Just reply to this email and I'll set it up.<br><br>
+        To qualify, we look for income of 3 times the monthly rent, a credit score of 625 or higher, no prior evictions, and a clean rental and background history.<br><br>
+        900 Leonard St NW, Grand Rapids, MI 49504<br><br>
+        Jody<br>
         Green Property Management
       `;
 
