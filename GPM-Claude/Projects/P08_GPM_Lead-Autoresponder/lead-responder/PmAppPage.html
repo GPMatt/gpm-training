@@ -161,7 +161,8 @@
 </main>
 
 <script>
-var S = { init: null, view: null, dirty: false };
+// want = the property chosen (on screen or loading), '' = the start; seq drops late answers.
+var S = { init: null, view: null, dirty: false, want: '', seq: 0 };
 var FIELDS = ['Special','SpecialEnds','About','Pets','LeaseLengths','RentRange','VirtualTourLink','CreditMin','IncomeMultiple','CosignerPolicy'];
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -173,17 +174,80 @@ function busy(on, what) {
   $('previewBtn').innerHTML = on && what === 'preview' ? '<span class="spinner"></span>Building…' : 'Update preview';
 }
 
-google.script.run.withSuccessHandler(function (init) {
-  S.init = init;
-  var who = $('who');
-  who.innerHTML = '<option value="">Choose your name…</option>' + init.pms.map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('');
-  var me = init.pms.filter(function (p) { return p.email && p.email.toLowerCase() === String(init.user).toLowerCase(); })[0];
-  if (me) { who.value = me.name; fillProps(); }
-  google.script.run.pmAppWarm();
-}).withFailureHandler(fail('topMsg')).pmAppInit();
+// Every server call that shows a spinner gets a time limit; an answer after it is ignored.
+var WAIT_MS = 90000;
+function call(fn, args, ok, bad) {
+  var over = false;
+  var timer = setTimeout(function () { over = true; bad(new Error('No answer from the server after ' + WAIT_MS / 1000 + ' seconds.')); }, WAIT_MS);
+  var run = google.script.run
+    .withSuccessHandler(function (v) { clearTimeout(timer); if (!over) ok(v); })
+    .withFailureHandler(function (e) { clearTimeout(timer); if (!over) bad(e); });
+  run[fn].apply(run, args);
+}
 
-$('who').onchange = fillProps;
-$('showAll').onchange = fillProps;
+// The visible address. The page is in Google's sandboxed iframe, so only
+// google.script.history / url can read or change it. Without them the app
+// works the same, just with no address per property.
+var nav = {
+  read: function (cb) { try { google.script.url.getLocation(function (l) { cb((l && l.parameter) || {}); }); } catch (e) { cb({}); } },
+  write: function (how, params) { try { google.script.history[how](params, params, ''); } catch (e) {} },
+  listen: function (cb) { try { google.script.history.setChangeHandler(function (e) { cb((e && e.location && e.location.parameter) || {}); }); } catch (e) {} }
+};
+function address() {
+  var a = {};
+  if ($('who').value) a.pm = $('who').value;
+  if (S.want) a.property = S.want;
+  return a;
+}
+
+function retry(text, again) {
+  msg('topMsg', 'error', esc(text) + ' <button class="btn-secondary" id="retryBtn" type="button">Try again</button>');
+  $('retryBtn').onclick = again;
+}
+
+function me() {
+  var m = S.init.pms.filter(function (p) { return p.email && p.email.toLowerCase() === String(S.init.user).toLowerCase(); })[0];
+  return m ? m.name : '';
+}
+
+function start() {
+  msg('topMsg');
+  $('who').innerHTML = '<option value="">Loading…</option>';
+  call('pmAppInit', [], function (init) {
+    S.init = init;
+    var who = $('who');
+    who.innerHTML = '<option value="">Choose your name…</option>' + init.pms.map(function (p) { return '<option>' + esc(p.name) + '</option>'; }).join('');
+    if (me()) { who.value = me(); fillProps(); }
+    nav.listen(openAddress);
+    // Skip the opening address if something was already picked while it was being read.
+    nav.read(function (a) { if (!S.seq && (a.pm || a.property)) openAddress(a); });
+    google.script.run.pmAppWarm();
+  }, function (e) {
+    $('who').innerHTML = '<option value="">Not loaded</option>';
+    retry('The list of names and properties did not load. ' + (e && e.message || e), start);
+  });
+}
+
+// Show what the address says: on opening, and on Back / Forward.
+function openAddress(a) {
+  var pm = a.pm || '', name = a.property || '', now = address();
+  if (pm === (now.pm || '') && name === (now.property || '')) return; // already shown
+  var found = S.init.properties.filter(function (p) { return p.name === name; })[0];
+  if (!choose(found ? name : '', true)) return;
+  $('who').value = S.init.pms.some(function (p) { return p.name === pm; }) ? pm : me();
+  if (found && found.pm !== $('who').value) $('showAll').checked = true;
+  fillProps();
+  if (name && !found) {
+    msg('topMsg', 'warn', 'The property in this address (' + esc(name) + ') is not in the list any more. Pick one above.');
+    nav.write('replace', address());
+  }
+}
+
+$('who').onchange = $('showAll').onchange = function () {
+  if (!S.init) return;
+  fillProps();
+  nav.write('replace', address());
+};
 function fillProps() {
   var who = $('who').value, all = $('showAll').checked, sel = $('prop');
   if (!who && !all) { sel.disabled = true; sel.innerHTML = '<option value="">Pick your name first</option>'; return; }
@@ -191,17 +255,42 @@ function fillProps() {
   sel.disabled = false;
   sel.innerHTML = '<option value="">' + (list.length ? 'Choose a property…' : 'No properties assigned to you; tick "Show every property"') + '</option>' +
     list.map(function (p) { return '<option value="' + esc(p.name) + '">' + esc(p.name) + (p.status ? '  (' + esc(p.status) + ')' : '') + (all && p.pm !== who ? ' · ' + esc(p.pm || 'no PM') : '') + '</option>'; }).join('');
+  sel.value = list.some(function (p) { return p.name === S.want; }) ? S.want : '';
 }
 
-$('prop').onchange = function () {
-  if (S.dirty && !confirm('You have unsaved changes. Switch property and lose them?')) { $('prop').value = S.view ? S.view.name : ''; return; }
-  var name = $('prop').value;
-  if (!name) { $('work').style.display = 'none'; msg('topMsg'); return; }
+$('prop').onchange = function () { choose($('prop').value, false); };
+
+// Open a property, or the start (''). fromAddress: the address already moved
+// (Back / Forward / opening), so it is only rewritten if the person says no.
+// Returns false when they keep their unsaved changes.
+function choose(name, fromAddress) {
+  // Back to the one still on screen while another loads: nothing to fetch or lose.
+  var stillShown = name !== S.want && S.view && S.view.name === name;
+  if (!stillShown && S.dirty && !confirm('You have unsaved changes. Switch property and lose them?')) {
+    $('prop').value = S.want;
+    if (fromAddress) nav.write('push', address()); // put the address back
+    return false;
+  }
+  var how = name === S.want ? 'replace' : 'push', seq = ++S.seq;
+  S.want = name;
+  $('prop').value = name;
+  if (!fromAddress) nav.write(how, address());
+  if (stillShown) { msg('topMsg'); return true; }
+  if (!name) { S.view = null; setDirty(false); $('work').style.display = 'none'; msg('topMsg'); return true; }
   msg('topMsg', 'warn', '<span class="spinner"></span>Loading ' + esc(name) + ' and its live units…');
   // Switched again before this one loaded: ignore the late answer.
-  google.script.run.withSuccessHandler(function (v) { if ($('prop').value !== name) return; msg('topMsg'); $('work').style.display = 'grid'; msg('formMsg'); showView(v, true); })
-    .withFailureHandler(fail('topMsg')).pmAppLoad(name);
-};
+  call('pmAppLoad', [name], function (v) {
+    if (seq !== S.seq) return;
+    msg('topMsg'); $('work').style.display = 'grid'; msg('formMsg'); showView(v, true);
+  }, function (e) {
+    if (seq !== S.seq) return;
+    busy(false);
+    // The previous property stays on screen, so the dropdown and address go back to it.
+    if (S.view) { S.want = S.view.name; $('prop').value = S.want; nav.write('replace', address()); }
+    retry('Could not load ' + name + '. ' + (e && e.message || e), function () { choose(name, false); });
+  });
+  return true;
+}
 
 // Read-only: the Property Directory owns the PM (and the PM's email).
 function showPm(r) {
@@ -258,6 +347,8 @@ function showView(v, resetForm) {
   $('mailHead').innerHTML = '<b>From:</b> Green Property Management Leasing<br><b>Reply-To:</b> ' + esc(v.row.PMEmail ? v.row.PM + ' <' + v.row.PMEmail + '>' : (v.row.PM || 'no PM') + ' (no PM email set)') +
     '<br><b>Subject:</b> ' + esc(v.subject) + '<br><span class="muted">"Jordan" stands in for the prospect\'s first name. Units, rent and Book links are live and can change minute to minute.</span>';
   $('mailBody').innerHTML = v.html;
+  // Preview only (the real email is untouched): a link must not replace the app.
+  $('mailBody').querySelectorAll('a').forEach(function (a) { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
 }
 
 function edits() {
@@ -284,23 +375,34 @@ function showingUrlToggle() {
 }
 
 $('previewBtn').onclick = function () {
+  var shown = S.view; // if another view is on screen when the answer comes, drop it
   busy(true, 'preview');
-  google.script.run.withSuccessHandler(function (v) { busy(false); showView(v, false); })
-    .withFailureHandler(fail('formMsg')).pmAppPreview(S.view.name, edits());
+  call('pmAppPreview', [shown.name, edits()], function (v) { busy(false); if (S.view === shown) showView(v, false); },
+    function (e) { busy(false); if (S.view === shown) fail('formMsg')(e); });
 };
 $('saveBtn').onclick = function () {
+  var shown = S.view;
   var st = (document.querySelector('input[name=Status]:checked') || {}).value;
-  if (st === 'Live' && S.view.row.Status !== 'Live' && !confirm('Turn ' + S.view.name + ' Live? Prospects will start getting this email automatically.')) return;
+  if (st === 'Live' && shown.row.Status !== 'Live' && !confirm('Turn ' + shown.name + ' Live? Prospects will start getting this email automatically.')) return;
   busy(true, 'save');
-  google.script.run.withSuccessHandler(function (res) {
+  call('pmAppSave', [shown.name, edits()], function (res) {
     busy(false);
+    if (res.ok) {
+      var p = S.init.properties.filter(function (x) { return x.name === res.view.name; })[0];
+      if (p) { p.pm = res.view.row.PM; p.status = res.view.row.Status; }
+    }
+    if (S.view !== shown) { if (!res.ok) alert(shown.name + ' was not saved: ' + res.errors.join(' ')); return; }
     if (!res.ok) { msg('formMsg', 'error', res.errors.map(esc).join('<br>')); return; }
     showView(res.view, true);
-    var p = S.init.properties.filter(function (x) { return x.name === res.view.name; })[0];
-    if (p) { p.pm = res.view.row.PM; p.status = res.view.row.Status; }
     $('formMsg').insertAdjacentHTML('afterbegin', '<div class="ok">' + (res.changed ? 'Saved ' + res.changed + ' change' + (res.changed > 1 ? 's' : '') + '. The next inquiry gets this version.' : 'Nothing changed.') + '</div>');
-  }).withFailureHandler(fail('formMsg')).pmAppSave(S.view.name, edits());
+  }, function (e) {
+    busy(false);
+    var text = (e && e.message || e) + ' The save may or may not have gone through: reload the page and check before saving again.';
+    if (S.view === shown) msg('formMsg', 'error', esc(text)); else alert(shown.name + ': ' + text);
+  });
 };
+
+start();
 </script>
 </body>
 </html>
